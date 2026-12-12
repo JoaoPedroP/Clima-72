@@ -333,32 +333,48 @@ const kmBetween = (a, b, c, d) => {
   const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(x));
 };
-// Dois servidores públicos e gratuitos do Overpass: se o principal falhar ou estiver lotado, tenta o espelho.
+// Cidades vizinhas: no Brasil vêm da lista de municípios guardada no próprio site (rápida e sem serviço externo);
+// fora do Brasil, do OpenStreetMap (Overpass, gratuito), com servidor reserva.
+let municipios = null;
+function nearest(list, lat, lon) {
+  return list
+    .map((c) => ({ ...c, km: kmBetween(lat, lon, c.lat, c.lon) }))
+    .filter((c) => c.km > 2 && c.km <= 60)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 12);
+}
+async function localCities(lat, lon) {
+  if (lat > 6 || lat < -34.5 || lon < -74.5 || lon > -28.5) return [];
+  municipios ||= fetch('data/municipios.json?v=dev').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`municípios ${r.status}`))));
+  const rows = await municipios.catch((e) => { municipios = null; throw e; });
+  return nearest(rows.map(([name, la, lo]) => ({ name, lat: la, lon: lo })), lat, lon);
+}
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-async function fetchCities(lat, lon) {
+async function osmCities(lat, lon) {
   const key = `clima72.cities3.${lat.toFixed(2)},${lon.toFixed(2)}`;
   try { const c = JSON.parse(localStorage.getItem(key)); if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 30 * 864e5) return c.list; } catch {}
-  const q = `[out:json][timeout:15];node["place"~"^(city|town)$"](around:60000,${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
+  const q = `[out:json][timeout:25];node["place"~"^(city|town)$"](around:60000,${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
   let j = null, lastErr = null;
   for (const host of OVERPASS) {
     try {
-      j = await getJson(`${host}?data=${encodeURIComponent(q)}`, fetch, { timeoutMs: 15000, retries: 0 });
-      // O Overpass às vezes responde 200 com lista vazia e um aviso de erro: trata como falha.
+      j = await getJson(`${host}?data=${encodeURIComponent(q)}`, fetch, { timeoutMs: 35000, retries: 0 });
       if (j?.remark && !j.elements?.length) throw new Error(String(j.remark).slice(0, 80));
       break;
     } catch (e) { lastErr = e; j = null; }
   }
   if (!j) throw lastErr || new Error('Overpass indisponível');
-  const list = (j.elements || [])
+  const list = nearest((j.elements || [])
     .map((e) => ({ name: String(e.tags?.['name:pt'] || e.tags?.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40), lat: Number(e.lat), lon: Number(e.lon) }))
-    .filter((c) => c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon))
-    .map((c) => ({ ...c, km: kmBetween(lat, lon, c.lat, c.lon) }))
-    .filter((c) => c.km > 2)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, 12);
-  // Só guarda resultado com cidades (lista vazia pode ser falha passageira).
+    .filter((c) => c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon)), lat, lon);
   if (list.length) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch {} }
   return list;
+}
+async function fetchCities(lat, lon) {
+  try {
+    const list = await localCities(lat, lon);
+    if (list.length) return list;
+  } catch (e) { console.warn('lista de municípios:', e.message); }
+  return osmCities(lat, lon);
 }
 
 function renderMapText(cities) {

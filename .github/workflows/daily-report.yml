@@ -7,9 +7,10 @@ on:
     - cron: '0 8 * * *'
   workflow_dispatch: {}
 
-# Permissão mínima: só leitura do código.
+# Permissão mínima: leitura do código + reativar este agendamento (ver último passo).
 permissions:
   contents: read
+  actions: write
 
 jobs:
   report:
@@ -33,3 +34,13 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # O GitHub desliga agendamentos de repositórios públicos após 60 dias sem commits.
+      # Reativar o próprio workflow todo dia zera esse prazo (sem criar commits).
+      - name: Manter agendamentos ativos
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in daily-report.yml severe-alerts.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" && echo "ok: $wf"
+          done

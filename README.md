@@ -22,10 +22,10 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 ## Como colocar no ar (uma vez, ~10 min)
 1. **Crie um repositório no GitHub** (público = minutos de Actions ilimitados) e envie esta pasta:
    ```bash
-   git remote add origin https://github.com/JoaoPedroP/clima-72.git
+   git remote add origin https://github.com/JoaoPedroP/Clima-72.git
    git push -u origin main
    ```
-2. **Ative o GitHub Pages:** Settings → Pages → Source: *GitHub Actions*. O workflow "Publicar app" publica em `https://joaopedrop.github.io/clima-72/`.
+2. **Ative o GitHub Pages:** Settings → Pages → Source: *GitHub Actions*. O workflow "Publicar app" publica em `https://joaopedrop.github.io/Clima-72/`.
 3. **Crie o bot do Telegram:** fale com `@BotFather`, envie `/newbot` e guarde o token. Mande qualquer mensagem para o seu bot e abra `https://api.telegram.org/bot<TOKEN>/getUpdates` para ver o `chat.id`.
 4. **Secrets** (Settings → Secrets and variables → Actions → *Secrets*): `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
 5. **Variáveis** (mesma tela, aba *Variables*): abra o app, escolha a região e copie o bloco da seção "Resumo diário às 05:30": `LAT`, `LON`, `REGION_NAME`, `APP_URL`. Opcional: `TZ_NAME` (padrão `America/Sao_Paulo`).

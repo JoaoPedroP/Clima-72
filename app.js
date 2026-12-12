@@ -195,8 +195,11 @@ setInterval(() => state.region && selectRegion(state.region.lat, state.region.lo
 {
   const qs = new URLSearchParams(location.search);
   let start = null;
-  if (qs.has('lat') && qs.has('lon')) start = { lat: Number(qs.get('lat')), lon: Number(qs.get('lon')), name: qs.get('name') || undefined };
-  if (!start) { try { start = JSON.parse(localStorage.getItem(STORE)); } catch {} }
-  if (!start || !Number.isFinite(start.lat)) start = { lat: -23.5505, lon: -46.6333, name: 'São Paulo – SP' };
+  // Só aceita coordenadas válidas e um nome curto em texto simples.
+  const valid = (r) => r && Number.isFinite(r.lat) && Number.isFinite(r.lon) && Math.abs(r.lat) <= 85 && Math.abs(r.lon) <= 180;
+  const clean = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f<>]/g, '').slice(0, 80).trim() || undefined : undefined);
+  if (qs.has('lat') && qs.has('lon')) start = { lat: Number(qs.get('lat')), lon: Number(qs.get('lon')), name: clean(qs.get('name')) };
+  if (!valid(start)) { try { const s = JSON.parse(localStorage.getItem(STORE)); start = s && { lat: Number(s.lat), lon: Number(s.lon), name: clean(s.name) }; } catch { start = null; } }
+  if (!valid(start)) start = { lat: -23.5505, lon: -46.6333, name: 'São Paulo – SP' };
   selectRegion(start.lat, start.lon, start.name);
 }

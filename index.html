@@ -15,7 +15,7 @@
   <div class="wrap top-in">
     <div class="where">
       <h1 id="regionName">Carregando região…</h1>
-      <p id="regionMeta" class="meta">Raio de 40 km · 15 pontos de previsão</p>
+      <p id="regionMeta" class="meta">Raio de 40 km</p>
       <form id="searchForm" class="search" autocomplete="off">
         <input id="searchInput" type="search" placeholder="Buscar cidade (ex.: Campinas)" aria-label="Buscar cidade">
         <button type="submit">Buscar</button>
@@ -33,32 +33,17 @@
   </div>
 </header>
 
+<section class="wx" aria-label="Mapa meteorológico">
+  <div id="map" role="application" aria-label="Mapa meteorológico interativo. Passe o mouse ou toque para ver os valores."></div>
+</section>
+
 <main class="wrap">
   <section class="grid">
-    <div class="map-card">
-      <div id="map" role="application" aria-label="Mapa interativo. Passe o mouse ou toque dentro do raio para ver os valores."></div>
-      <div class="controls">
-        <div class="layers" role="tablist" aria-label="Camada do mapa">
-          <button data-layer="temp" class="on">Temperatura</button>
-          <button data-layer="precip">Chuva/h</button>
-          <button data-layer="gust">Rajadas</button>
-          <button data-layer="acc">Chuva 72 h</button>
-        </div>
-        <label class="radar"><input type="checkbox" id="radarToggle" checked> Radar ao vivo</label>
-      </div>
-      <div class="timeline">
-        <button id="playBtn" class="ghost" aria-label="Reproduzir previsão">▶</button>
-        <input type="range" id="hourSlider" min="0" max="71" value="0" aria-label="Hora da previsão">
-        <output id="hourLabel">agora</output>
-      </div>
-      <p class="hint">Passe o mouse ou toque no mapa para ver o valor em qualquer ponto · setas = direção e força do vento · arraste o marcador vermelho ou toque fora do círculo para mudar a região.</p>
-    </div>
-
-    <aside class="side">
-      <div class="facts" id="facts"></div>
+    <div class="facts" id="facts"></div>
+    <div>
       <h2>Alertas para 72 h</h2>
       <ul class="alerts" id="alerts"><li class="muted">Carregando…</li></ul>
-    </aside>
+    </div>
   </section>
 
   <section>
@@ -86,7 +71,7 @@
 </main>
 
 <footer class="wrap foot">
-  Dados: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a>
+  Dados: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a>
   <span id="updated"></span>
 </footer>
 

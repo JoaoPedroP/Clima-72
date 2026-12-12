@@ -1,13 +1,15 @@
 import {
   RADIUS_KM, fetchRegion, windowHours, describeCode, dailySummary, computeAlerts,
   alertText, fmtTime, fmtDate, regionStats,
+  fetchGrid,
 } from './lib/weather.js';
+import { createWeatherMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STORE = 'clima72.region';
 
-const state = { region: null, locs: [], layer: 'temp', hour: 0, timer: null };
+const state = { region: null, locs: [] };
 
 // ---------- ícones ----------
 const ICON = {
@@ -22,214 +24,8 @@ const ICON = {
 };
 const icon = (code) => `<svg viewBox="0 0 64 64" aria-hidden="true">${ICON[describeCode(code).kind]}</svg>`;
 
-// ---------- escalas de cor ----------
-function ramp(stops, v) {
-  if (v <= stops[0][0]) return stops[0][1];
-  for (let i = 1; i < stops.length; i++) {
-    if (v <= stops[i][0]) {
-      const [a, ca] = stops[i - 1], [b, cb] = stops[i];
-      const t = (v - a) / (b - a);
-      const mix = (x, y) => Math.round(x + (y - x) * t);
-      const p = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
-      const [r1, g1, b1] = p(ca), [r2, g2, b2] = p(cb);
-      return `rgb(${mix(r1, r2)},${mix(g1, g2)},${mix(b1, b2)})`;
-    }
-  }
-  return stops.at(-1)[1];
-}
-const SCALES = {
-  temp: { stops: [[0, '#6aa9ff'], [12, '#8fd3f0'], [20, '#a6e3a1'], [26, '#ffe066'], [32, '#ff9f43'], [38, '#ff4d4d']], unit: '°', fmt: (v) => Math.round(v) },
-  precip: { stops: [[0, '#f2f5f7'], [1, '#bfe0ff'], [5, '#5aaaf0'], [15, '#2f6fd6'], [30, '#9b5de5']], unit: '', fmt: (v) => v < 0.1 ? '0' : v.toFixed(1) },
-  gust: { stops: [[0, '#eef5ee'], [30, '#c9f0c0'], [50, '#ffe066'], [70, '#ff9f43'], [90, '#ff4d4d']], unit: '', fmt: (v) => Math.round(v) },
-  acc: { stops: [[0, '#f2f5f7'], [5, '#bfe0ff'], [20, '#5aaaf0'], [50, '#2f6fd6'], [100, '#9b5de5']], unit: '', fmt: (v) => Math.round(v) },
-};
-const LAYER_LABEL = { temp: 'Temperatura (°C)', precip: 'Chuva (mm/h)', gust: 'Rajadas (km/h)', acc: 'Chuva acumulada em 72 h (mm)' };
-
-function valueFor(loc, layer, h) {
-  const w = windowHours(loc);
-  if (layer === 'acc') return w.reduce((s, x) => s + x.precip, 0);
-  const x = w[Math.min(h, w.length - 1)];
-  return x ? x[layer] : 0;
-}
-
 // ---------- mapa ----------
-const map = L.map('map', { zoomSnap: 0.5 }).setView([-15.8, -47.9], 4);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 18, attribution: '© OpenStreetMap',
-}).addTo(map);
-const circle = L.circle([0, 0], { radius: RADIUS_KM * 1000, color: '#1f6fb2', weight: 2, fillOpacity: 0.06 }).addTo(map);
-const ring = L.circle([0, 0], { radius: RADIUS_KM * 500, color: '#1f6fb2', weight: 1, dashArray: '4 6', fill: false }).addTo(map);
-const arrows = L.layerGroup().addTo(map);
-let field = null; // camada de cores interpolada (canvas -> imagem)
-const hoverTip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'probe' });
-const centerMarker = L.marker([0, 0], {
-  draggable: true,
-  keyboard: true,
-  icon: L.divIcon({ className: '', html: '<div style="width:18px;height:18px;border-radius:50%;background:#f25c3b;border:3px solid #fff;box-shadow:0 1px 4px #0008"></div>', iconSize: [18, 18] }),
-}).addTo(map);
-centerMarker.on('dragend', (e) => { const p = e.target.getLatLng(); selectRegion(p.lat, p.lng); });
-// Dentro do raio: mostra o valor do ponto clicado. Fora: oferece monitorar o novo local.
-map.on('click', (e) => {
-  if (!state.region) return;
-  const { lat, lng } = e.latlng;
-  if (map.distance(e.latlng, [state.region.lat, state.region.lon]) <= RADIUS_KM * 1000) {
-    L.popup().setLatLng(e.latlng).setContent(probeHtml(lat, lng, true)).openOn(map);
-    return;
-  }
-  const div = document.createElement('div');
-  div.innerHTML = '<p style="margin:0 0 8px">Monitorar este local?</p><button type="button">Usar como centro</button>';
-  div.querySelector('button').addEventListener('click', () => { map.closePopup(); selectRegion(lat, lng); });
-  L.popup().setLatLng(e.latlng).setContent(div).openOn(map);
-});
-map.on('mousemove', (e) => {
-  if (!state.locs.length || !state.region) return;
-  if (map.distance(e.latlng, [state.region.lat, state.region.lon]) > RADIUS_KM * 1000) { map.closeTooltip(hoverTip); return; }
-  hoverTip.setLatLng(e.latlng).setContent(probeHtml(e.latlng.lat, e.latlng.lng, false));
-  if (!map.hasLayer(hoverTip)) hoverTip.addTo(map);
-});
-map.on('mouseout', () => map.closeTooltip(hoverTip));
-
-// Radar ao vivo (RainViewer, gratuito)
-let radarLayer = null;
-async function loadRadar() {
-  try {
-    const r = await fetch('https://api.rainviewer.com/public/weather-maps.json');
-    const j = await r.json();
-    const frame = j.radar.past.at(-1);
-    radarLayer = L.tileLayer(`${j.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0.6, maxNativeZoom: 7, maxZoom: 18, attribution: 'Radar RainViewer' });
-    if ($('radarToggle').checked) radarLayer.addTo(map);
-  } catch { $('radarToggle').parentElement.title = 'Radar indisponível no momento'; }
-}
-$('radarToggle').addEventListener('change', (e) => {
-  if (!radarLayer) return;
-  if (e.target.checked) radarLayer.addTo(map); else map.removeLayer(radarLayer);
-});
-
-// Interpolação pelo inverso da distância (IDW) entre os 15 pontos.
-function idw(lat, lon, getV) {
-  const kx = 111.32 * Math.cos((lat * Math.PI) / 180), ky = 110.57;
-  let num = 0, den = 0;
-  for (const l of state.locs) {
-    const dx = (lon - l.lon) * kx, dy = (lat - l.lat) * ky;
-    const d2 = dx * dx + dy * dy;
-    const v = getV(l);
-    if (d2 < 0.01) return v;
-    const w = 1 / (d2 * d2 ** 0.5); // potência 3: transições mais nítidas
-    num += w * v; den += w;
-  }
-  return num / den;
-}
-const currentValue = (lat, lon) => idw(lat, lon, (l) => valueFor(l, state.layer, state.hour));
-
-function probeHtml(lat, lon, full) {
-  const sc = SCALES[state.layer];
-  const v = currentValue(lat, lon);
-  const head = `<b>${sc.fmt(v)}${sc.unit || ''} ${UNIT[state.layer]}</b>`;
-  if (!full) return head;
-  const h = Math.min(state.hour, 71);
-  const at = (k) => idw(lat, lon, (l) => windowHours(l)[h]?.[k] ?? 0);
-  const t = windowHours(state.locs[0])[h]?.time;
-  return `${head}<br><span class="muted">${esc(t ? fmtTime(t) : '')} · estimativa entre pontos</span><br>`
-    + `${Math.round(at('temp'))}°C · chuva ${at('precip').toFixed(1)} mm/h (${Math.round(at('prob'))}%)<br>`
-    + `vento ${Math.round(at('wind'))} km/h · rajadas ${Math.round(at('gust'))} km/h`;
-}
-const UNIT = { temp: '', precip: 'mm/h', gust: 'km/h', acc: 'mm em 72 h' };
-
-const toRgb = (c) => c.startsWith('#') ? [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)) : c.match(/\d+/g).map(Number);
-
-function drawField() {
-  if (!state.locs.length) return;
-  const sc = SCALES[state.layer];
-  const bounds = circle.getBounds();
-  const N = 160;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = N;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(N, N);
-  const n = bounds.getNorth(), so = bounds.getSouth(), w = bounds.getWest(), e = bounds.getEast();
-  const vals = state.locs.map((l) => valueFor(l, state.layer, state.hour));
-  const c = { lat: state.region.lat, lon: state.region.lon };
-  const kx = 111.32 * Math.cos((c.lat * Math.PI) / 180), ky = 110.57;
-  for (let y = 0; y < N; y++) {
-    const lat = n - ((y + 0.5) / N) * (n - so);
-    for (let x = 0; x < N; x++) {
-      const lon = w + ((x + 0.5) / N) * (e - w);
-      const dk = Math.hypot((lon - c.lon) * kx, (lat - c.lat) * ky);
-      if (dk > RADIUS_KM) continue;
-      let num = 0, den = 0, hit = null;
-      for (let i = 0; i < vals.length; i++) {
-        const l = state.locs[i];
-        const dx = (lon - l.lon) * kx, dy = (lat - l.lat) * ky;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < 0.01) { hit = vals[i]; break; }
-        const wt = 1 / (d2 * d2 ** 0.5);
-        num += wt * vals[i]; den += wt;
-      }
-      const [r, g, b] = toRgb(ramp(sc.stops, hit ?? num / den));
-      const k = (y * N + x) * 4;
-      // borda suave nos últimos 2 km
-      const edge = Math.min(1, (RADIUS_KM - dk) / 2);
-      img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = Math.round(165 * edge);
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const url = cv.toDataURL();
-  if (field) { field.setUrl(url); field.setBounds(bounds); } else field = L.imageOverlay(url, bounds, { opacity: 1, interactive: false, className: 'field' }).addTo(map);
-  drawArrows();
-  drawLegend();
-  const t = windowHours(state.locs[0])[state.hour]?.time;
-  $('hourLabel').textContent = state.layer === 'acc' ? 'total 72 h' : state.hour === 0 ? 'agora' : fmtTime(t);
-}
-const drawMarkers = drawField;
-
-// Setas de vento animadas: apontam para onde o vento sopra; tamanho e ritmo pela velocidade.
-function drawArrows() {
-  arrows.clearLayers();
-  state.locs.forEach((l, i) => {
-    const w = windowHours(l);
-    const x = w[Math.min(state.hour, w.length - 1)];
-    if (!x) return;
-    const size = Math.round(22 + Math.min(x.wind, 60) * 0.5);
-    const dur = Math.max(0.5, 3 - x.wind / 20).toFixed(2);
-    const html = `<div class="arrow" style="width:${size}px;height:${size}px;transform:rotate(${(x.dir + 180) % 360}deg)"><svg viewBox="0 0 24 24"><path class="flow" style="animation-duration:${dur}s" d="M12 21V4"/><path d="M6 9l6-6 6 6" class="tip"/></svg></div>`;
-    const m = L.marker([l.lat, l.lon], { icon: L.divIcon({ className: '', html, iconSize: [size, size] }), keyboard: false, zIndexOffset: i === 0 ? -100 : 0 });
-    m.bindPopup(`<b>${esc(l.label)}</b><br>${esc(fmtTime(x.time))}: ${esc(describeCode(x.code).label)}<br>${Math.round(x.temp)}°C · chuva ${x.precip.toFixed(1)} mm (${x.prob}%)<br>vento ${Math.round(x.wind)} km/h de ${windDir(x.dir)} · rajadas ${Math.round(x.gust)} km/h`);
-    m.on('click', (ev) => L.DomEvent.stopPropagation(ev));
-    arrows.addLayer(m);
-  });
-}
-
-// Legenda com degradê, valores mín./máx. atuais na região
-const legend = L.control({ position: 'bottomleft' });
-legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); L.DomEvent.disableClickPropagation(d); return d; };
-legend.addTo(map);
-function drawLegend() {
-  const sc = SCALES[state.layer];
-  const vals = state.locs.map((l) => valueFor(l, state.layer, state.hour));
-  const lo = sc.stops[0][0], hi = sc.stops.at(-1)[0];
-  const grad = sc.stops.map(([v, c]) => `${c} ${((v - lo) / (hi - lo)) * 100}%`).join(',');
-  const pos = (v) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
-  const mn = Math.min(...vals), mx = Math.max(...vals);
-  legend.getContainer().innerHTML = `<b>${LAYER_LABEL[state.layer]}</b>
-    <div class="bar" style="background:linear-gradient(90deg,${grad})"><i style="left:${pos(mn)}%;width:${Math.max(1, pos(mx) - pos(mn))}%"></i></div>
-    <div class="ticks"><span>${sc.fmt(lo)}</span><span>na região: ${sc.fmt(mn)}–${sc.fmt(mx)}</span><span>${sc.fmt(hi)}+</span></div>`;
-}
-
-document.querySelectorAll('.layers button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.layers button').forEach((x) => x.classList.toggle('on', x === b));
-  state.layer = b.dataset.layer;
-  drawMarkers();
-}));
-$('hourSlider').addEventListener('input', (e) => { state.hour = Number(e.target.value); drawMarkers(); });
-$('playBtn').addEventListener('click', () => {
-  if (state.timer) { clearInterval(state.timer); state.timer = null; $('playBtn').textContent = '▶'; return; }
-  $('playBtn').textContent = '❚❚';
-  state.timer = setInterval(() => {
-    state.hour = (state.hour + 1) % 72;
-    $('hourSlider').value = state.hour;
-    drawMarkers();
-  }, 450);
-});
+const wmap = createWeatherMap($('map'), { onPick: (lat, lon) => selectRegion(lat, lon) });
 
 // ---------- painéis ----------
 function renderNow() {
@@ -342,8 +138,8 @@ async function selectRegion(lat, lon, name) {
   state.region = { lat, lon, name: name || `${lat.toFixed(3)}, ${lon.toFixed(3)}` };
   $('regionName').textContent = state.region.name;
   $('regionMeta').textContent = 'Atualizando previsão…';
-  circle.setLatLng([lat, lon]); ring.setLatLng([lat, lon]); centerMarker.setLatLng([lat, lon]);
-  map.fitBounds(circle.getBounds(), { padding: [20, 20] });
+  wmap.setRegion(lat, lon);
+  fetchGrid(lat, lon).then((g) => { if (id === reqId) wmap.setGrid(g); }).catch((e) => console.warn('grade do mapa:', e.message));
   if (!name) reverseName(lat, lon).then((n) => {
     if (n && id === reqId) { state.region.name = n; $('regionName').textContent = n; save(); renderTelegram(); }
   });
@@ -353,8 +149,7 @@ async function selectRegion(lat, lon, name) {
     const locs = await fetchRegion(lat, lon);
     if (id !== reqId) return;
     state.locs = locs;
-    state.hour = 0; $('hourSlider').value = 0;
-    renderNow(); renderAlerts(); renderDays(); renderTable(); drawMarkers(); drawChart();
+    renderNow(); renderAlerts(); renderDays(); renderTable(); drawChart();
     const s = regionStats(locs);
     $('regionMeta').textContent = `Raio de ${RADIUS_KM} km · 72 h entre ${Math.round(s.tmin)}° e ${Math.round(s.tmax)}° · chuva máx. ${String(s.rainMax).replace('.', ',')} mm`;
     $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
@@ -404,5 +199,4 @@ setInterval(() => state.region && selectRegion(state.region.lat, state.region.lo
   if (!start) { try { start = JSON.parse(localStorage.getItem(STORE)); } catch {} }
   if (!start || !Number.isFinite(start.lat)) start = { lat: -23.5505, lon: -46.6333, name: 'São Paulo – SP' };
   selectRegion(start.lat, start.lon, start.name);
-  loadRadar();
 }

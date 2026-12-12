@@ -7,14 +7,14 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 | Parte | Serviço gratuito |
 |---|---|
 | Previsão (15 pontos no raio de 40 km) e busca de cidades | Open-Meteo |
-| Mapa | OpenStreetMap + Leaflet |
+| Mapa | OpenStreetMap + CARTO (fundo escuro) + Leaflet |
 | Radar de chuva ao vivo | RainViewer |
 | Hospedagem do app | GitHub Pages |
 | Resumo 05:30 e alertas | GitHub Actions + bot do Telegram |
 
 ## O que o app mostra
 - Clima atual no centro da região (temperatura, sensação, umidade, vento, rajadas, nuvens).
-- Mapa com o raio de 40 km, um campo de cores contínuo interpolado entre 15 pontos (centro, 6 a 20 km, 8 a 40 km), setas de vento animadas, valor em qualquer ponto ao passar o mouse ou tocar, camadas de temperatura, chuva por hora, rajadas e chuva acumulada em 72 h, com linha do tempo de 72 h (▶ anima a previsão) e radar.
+- Mapa meteorológico em tela larga, fundo escuro: cores contínuas sobre ~220 × 220 km (grade de 121 pontos) para temperatura, chuva, vento, rajadas e nuvens; partículas de vento animadas; linha do tempo de 72 h com animação (▶); valor ao passar o mouse e detalhe ao clicar; radar ao vivo; raio de 40 km destacado.
 - Alertas para 72 h em toda a região: tempestade, granizo, chuva forte (≥10 mm/h) e muito forte (≥25 mm/h), rajadas (≥60 km/h) e vendaval (≥80 km/h), calor (≥35 °C), frio (≤5 °C), umidade baixa (≤20%).
 - Gráfico de 72 h, resumo de 3 dias e tabela por ponto.
 - Clique no mapa, arraste o marcador, busque uma cidade ou use sua localização para trocar a região.

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { samplePoints, fetchRegion, computeAlerts, dailySummary, telegramReport, windowHours, forecastUrl } from '../lib/weather.js';
-import { fakeRegion } from './fixture.mjs';
+import { fakeRegion, fakeLocation } from './fixture.mjs';
+import { gridSpec, buildGrid, sampleGrid } from '../lib/weather.js';
 
 const haversine = (a, b) => {
   const r = (x) => (x * Math.PI) / 180, R = 6371;
@@ -48,4 +49,18 @@ test('resumo diário e mensagem do Telegram', async () => {
   assert.match(msg, /Chuva muito forte · dom 16h/);
   assert.ok(msg.split('\n').length <= 14, 'mensagem curta');
   console.log('\n' + msg);
+});
+
+test('grade 11x11, campos por hora e interpolação', () => {
+  const g = gridSpec(-6.17, -47.36);
+  assert.equal(g.points.length, 121);
+  const data = g.points.map((_, i) => fakeLocation(i % 7));
+  const now = Date.UTC(2026, 11, 12, 8, 10); // 05:10 em UTC-3
+  const grid = buildGrid(g, data, now);
+  assert.equal(grid.times.length, 72);
+  assert.equal(grid.times[0], '2026-12-12T05:00');
+  assert.equal(grid.fields.temp[0].length, 121);
+  const v = sampleGrid(grid, grid.fields.temp[0], -6.17, -47.36);
+  assert.ok(v > 10 && v < 30, `v=${v}`);
+  assert.equal(sampleGrid(grid, grid.fields.temp[0], 10, 10), null);
 });

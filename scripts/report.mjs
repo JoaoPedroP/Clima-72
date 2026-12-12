@@ -37,19 +37,24 @@ async function waitUntil(hhmm, tz) {
   }
 }
 
+// TELEGRAM_CHAT_ID aceita vários destinos separados por vírgula (pessoas, grupos ou canais).
 async function send(text) {
   if (env.DRY_RUN === '1') { console.log(text); return; }
   const token = env.TELEGRAM_BOT_TOKEN;
-  const chat = env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) throw new Error('Defina os secrets TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.');
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
-  });
-  const body = await res.json();
-  if (!body.ok) throw new Error(`Telegram: ${body.description}`);
-  console.log('Mensagem enviada.');
+  const chats = String(env.TELEGRAM_CHAT_ID || '').split(',').map((c) => c.trim()).filter(Boolean);
+  if (!token || !chats.length) throw new Error('Defina os secrets TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.');
+  const failed = [];
+  for (const chat of chats) {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    });
+    const body = await res.json();
+    if (body.ok) console.log(`Enviado para o destino ${chats.indexOf(chat) + 1} de ${chats.length}.`);
+    else { console.error(`Destino ${chats.indexOf(chat) + 1}: ${body.description}`); failed.push(chat); }
+  }
+  if (failed.length) throw new Error(`${failed.length} de ${chats.length} destinos falharam (veja acima).`);
 }
 
 async function fetchWithRetry(tries = 3) {

@@ -33,6 +33,10 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 
 A região do Telegram fica em `config/region.json` (edite pelo próprio GitHub para trocar). Variáveis do repositório com o mesmo nome, se existirem, têm prioridade sobre o arquivo.
 
+## Compartilhar com outras pessoas
+- **App:** basta enviar o link do site; não precisa de conta nem instalação.
+- **Telegram:** `TELEGRAM_CHAT_ID` aceita vários destinos separados por vírgula, por exemplo `123456789,-1001234567890`. Cada pessoa precisa abrir o bot e tocar em **Iniciar** uma vez (o Telegram não deixa bots escreverem primeiro). Alternativa sem nenhum passo para quem recebe: um **canal** do Telegram com o bot como administrador; quem entrar pelo link do canal recebe tudo.
+
 ## Agendamentos
 - **Resumo diário:** dispara às 05:00 (Brasília) e espera até 05:30 exatas para enviar. O agendador do GitHub costuma atrasar alguns minutos, e essa folga de 30 min absorve o atraso.
 - **Alertas severos:** a cada 3 horas verifica as 3 horas seguintes e só manda mensagem se houver risco laranja/vermelho.

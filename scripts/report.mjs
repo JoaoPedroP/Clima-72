@@ -2,6 +2,13 @@
 // Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, APP_URL,
 //            SEND_AT (ex. 05:30), TZ_NAME (ex. America/Sao_Paulo), ALERT_HOURS (padrão 3), DRY_RUN=1
 import { readFileSync } from 'node:fs';
+import dns from 'node:dns';
+import net from 'node:net';
+
+// Nos servidores do GitHub o IPv6 não tem rota e o Node desiste rápido demais do IPv4
+// (erro "fetch failed / ETIMEDOUT"). Forçamos IPv4 e damos mais tempo à conexão.
+dns.setDefaultResultOrder('ipv4first');
+net.setDefaultAutoSelectFamily(false);
 import { fetchRegion, telegramReport, telegramAlert, computeAlerts } from '../lib/weather.js';
 
 // Região padrão em config/region.json; variáveis do repositório (vars.*) têm prioridade.
@@ -44,15 +51,27 @@ async function send(text) {
   const chats = String(env.TELEGRAM_CHAT_ID || '').split(',').map((c) => c.trim()).filter(Boolean);
   if (!token || !chats.length) throw new Error('Defina os secrets TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.');
   const failed = [];
-  for (const chat of chats) {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
-    });
-    const body = await res.json();
-    if (body.ok) console.log(`Enviado para o destino ${chats.indexOf(chat) + 1} de ${chats.length}.`);
-    else { console.error(`Destino ${chats.indexOf(chat) + 1}: ${body.description}`); failed.push(chat); }
+  for (const [n, chat] of chats.entries()) {
+    const tag = `Destino ${n + 1} de ${chats.length}`;
+    let lastErr = '';
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const body = await res.json();
+        if (body.ok) { console.log(`${tag}: enviado.`); lastErr = ''; break; }
+        lastErr = body.description;
+        if (res.status < 500 && res.status !== 429) break; // erro definitivo (ex.: chat errado)
+      } catch (e) {
+        lastErr = e.cause?.code || e.message; // nunca imprime a URL (contém o token)
+      }
+      if (attempt < 4) { console.warn(`${tag}: falhou (${lastErr}), nova tentativa em ${attempt * 15}s`); await new Promise((r) => setTimeout(r, attempt * 15_000)); }
+    }
+    if (lastErr) { console.error(`${tag}: ${lastErr}`); failed.push(chat); }
   }
   if (failed.length) throw new Error(`${failed.length} de ${chats.length} destinos falharam (veja acima).`);
 }

@@ -1,1 +1,47 @@
-# Clima-72
+# Clima 72
+
+Monitoramento do clima com mapa interativo: condição atual e previsão de 72 horas em um raio de 72 km da região escolhida, com resumo diário às 05:30 e alertas no Telegram.
+
+**Custo: zero.** Tudo usa serviços gratuitos e sem chave de API:
+
+| Parte | Serviço gratuito |
+|---|---|
+| Previsão (15 pontos no raio de 72 km) e busca de cidades | Open-Meteo |
+| Mapa | OpenStreetMap + Leaflet |
+| Radar de chuva ao vivo | RainViewer |
+| Hospedagem do app | GitHub Pages |
+| Resumo 05:30 e alertas | GitHub Actions + bot do Telegram |
+
+## O que o app mostra
+- Clima atual no centro da região (temperatura, sensação, umidade, vento, rajadas, nuvens).
+- Mapa com o raio de 72 km e 15 pontos de previsão (centro, 6 a 36 km, 8 a 72 km), camadas de temperatura, chuva por hora, rajadas e chuva acumulada em 72 h, com linha do tempo de 72 h (▶ anima a previsão) e radar.
+- Alertas para 72 h em toda a região: tempestade, granizo, chuva forte (≥10 mm/h) e muito forte (≥25 mm/h), rajadas (≥60 km/h) e vendaval (≥80 km/h), calor (≥35 °C), frio (≤5 °C), umidade baixa (≤20%).
+- Gráfico de 72 h, resumo de 3 dias e tabela por ponto.
+- Clique no mapa, arraste o marcador, busque uma cidade ou use sua localização para trocar a região.
+
+## Como colocar no ar (uma vez, ~10 min)
+1. **Crie um repositório no GitHub** (público = minutos de Actions ilimitados) e envie esta pasta:
+   ```bash
+   git remote add origin https://github.com/JoaoPedroP/clima-72.git
+   git push -u origin main
+   ```
+2. **Ative o GitHub Pages:** Settings → Pages → Source: *GitHub Actions*. O workflow "Publicar app" publica em `https://joaopedrop.github.io/clima-72/`.
+3. **Crie o bot do Telegram:** fale com `@BotFather`, envie `/newbot` e guarde o token. Mande qualquer mensagem para o seu bot e abra `https://api.telegram.org/bot<TOKEN>/getUpdates` para ver o `chat.id`.
+4. **Secrets** (Settings → Secrets and variables → Actions → *Secrets*): `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+5. **Variáveis** (mesma tela, aba *Variables*): abra o app, escolha a região e copie o bloco da seção "Resumo diário às 05:30": `LAT`, `LON`, `REGION_NAME`, `APP_URL`. Opcional: `TZ_NAME` (padrão `America/Sao_Paulo`).
+6. **Teste:** Actions → "Resumo diário (Telegram)" → *Run workflow*. A mensagem chega na hora.
+
+Para trocar a região do Telegram depois, basta atualizar `LAT`, `LON` e `REGION_NAME`.
+
+## Agendamentos
+- **Resumo diário:** dispara às 05:00 (Brasília) e espera até 05:30 exatas para enviar. O agendador do GitHub costuma atrasar alguns minutos, e essa folga de 30 min absorve o atraso.
+- **Alertas severos:** a cada 3 horas verifica as 3 horas seguintes e só manda mensagem se houver risco laranja/vermelho.
+
+Num repositório privado, o plano gratuito tem 2.000 min/mês de Actions; isto usa no máximo ~1.000 (o resumo fica até 30 min esperando). Em repositório público não há limite.
+
+## Desenvolvimento
+```bash
+npm test                      # testes da lógica (sem rede)
+npm run dev                   # serve o app em http://localhost:5173
+DRY_RUN=1 LAT=-23.55 LON=-46.63 REGION_NAME="São Paulo" npm run report   # imprime a mensagem sem enviar
+```

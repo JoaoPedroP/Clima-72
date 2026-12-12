@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { samplePoints, fetchRegion, computeAlerts, dailySummary, telegramReport, windowHours, forecastUrl } from '../lib/weather.js';
+import { fakeRegion } from './fixture.mjs';
+
+const haversine = (a, b) => {
+  const r = (x) => (x * Math.PI) / 180, R = 6371;
+  const dl = r(b.lat - a.lat), dn = r(b.lon - a.lon);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const fakeFetch = async () => ({ ok: true, json: async () => fakeRegion() });
+
+test('15 pontos, o mais distante a 72 km', () => {
+  const pts = samplePoints(-23.55, -46.63);
+  assert.equal(pts.length, 15);
+  const max = Math.max(...pts.map((p) => haversine(pts[0], p)));
+  assert.ok(Math.abs(max - 72) < 0.5, `max=${max}`);
+  assert.match(forecastUrl(pts), /latitude=-23\.5500%2C/);
+});
+
+test('janela começa na hora atual e tem 72 h', async () => {
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const w = windowHours(locs[0]);
+  assert.equal(w.length, 72);
+  assert.equal(w[0].time, '2026-12-12T05:00');
+});
+
+test('alertas agregam tempestade, chuva e rajadas', async () => {
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const ids = computeAlerts(locs).map((a) => a.id);
+  assert.deepEqual(ids.sort(), ['chuva-muito-forte', 'tempestade', 'ventania'].sort());
+  const chuva = computeAlerts(locs).find((a) => a.id === 'chuva-muito-forte');
+  assert.equal(chuva.value, 28);
+  assert.equal(chuva.where, locs[4].label);
+  assert.equal(computeAlerts(locs, 3).length, 0, 'nada nas próximas 3 h');
+});
+
+test('resumo diário e mensagem do Telegram', async () => {
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const d = dailySummary(locs[0], 3);
+  assert.equal(d.length, 3);
+  assert.equal(d[0].date, '2026-12-12');
+  assert.equal(d[0].precip, 9.6);
+  const msg = telegramReport('São Paulo <SP>', locs, 'https://x.github.io/clima72/');
+  assert.match(msg, /São Paulo &lt;SP&gt;/);
+  assert.match(msg, /Hoje:/);
+  assert.match(msg, /Alertas/);
+  console.log('\n' + msg);
+});

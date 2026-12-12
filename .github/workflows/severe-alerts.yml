@@ -1,0 +1,27 @@
+name: Alertas severos (Telegram)
+
+on:
+  schedule:
+    # A cada 3 horas verifica as 3 horas seguintes; só envia se houver risco.
+    - cron: '15 */3 * * *'
+  workflow_dispatch: {}
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/report.mjs
+        env:
+          MODE: alert
+          ALERT_HOURS: '3'
+          LAT: ${{ vars.LAT }}
+          LON: ${{ vars.LON }}
+          REGION_NAME: ${{ vars.REGION_NAME }}
+          APP_URL: ${{ vars.APP_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

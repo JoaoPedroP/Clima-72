@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clima 72 — monitoramento regional</title>
+<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 72 km, com mapa interativo, radar e alertas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="where">
+      <h1 id="regionName">Carregando região…</h1>
+      <p id="regionMeta" class="meta">Raio de 72 km · 15 pontos de previsão</p>
+      <form id="searchForm" class="search" autocomplete="off">
+        <input id="searchInput" type="search" placeholder="Buscar cidade (ex.: Campinas)" aria-label="Buscar cidade">
+        <button type="submit">Buscar</button>
+        <button type="button" id="locateBtn" class="ghost" title="Usar minha localização">Minha localização</button>
+        <ul id="searchResults" class="results" hidden></ul>
+      </form>
+    </div>
+    <div class="now" id="nowBox" aria-live="polite">
+      <div class="now-icon" id="nowIcon"></div>
+      <div>
+        <div class="now-temp" id="nowTemp">--°</div>
+        <div class="now-label" id="nowLabel">—</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="grid">
+    <div class="map-card">
+      <div id="map" role="application" aria-label="Mapa interativo. Clique para escolher uma nova região."></div>
+      <div class="controls">
+        <div class="layers" role="tablist" aria-label="Camada do mapa">
+          <button data-layer="temp" class="on">Temperatura</button>
+          <button data-layer="precip">Chuva/h</button>
+          <button data-layer="gust">Rajadas</button>
+          <button data-layer="acc">Chuva 72 h</button>
+        </div>
+        <label class="radar"><input type="checkbox" id="radarToggle" checked> Radar ao vivo</label>
+      </div>
+      <div class="timeline">
+        <button id="playBtn" class="ghost" aria-label="Reproduzir previsão">▶</button>
+        <input type="range" id="hourSlider" min="0" max="71" value="0" aria-label="Hora da previsão">
+        <output id="hourLabel">agora</output>
+      </div>
+      <p class="hint">Clique no mapa ou arraste o marcador para trocar a região.</p>
+    </div>
+
+    <aside class="side">
+      <div class="facts" id="facts"></div>
+      <h2>Alertas para 72 h</h2>
+      <ul class="alerts" id="alerts"><li class="muted">Carregando…</li></ul>
+    </aside>
+  </section>
+
+  <section>
+    <h2>Próximas 72 horas no centro da região</h2>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section>
+    <h2>Resumo por dia</h2>
+    <div class="days" id="days"></div>
+  </section>
+
+  <section>
+    <h2>Pontos monitorados no raio</h2>
+    <div class="scroll"><table id="pointsTable"></table></div>
+  </section>
+
+  <section class="tg">
+    <h2>Resumo diário às 05:30 no Telegram</h2>
+    <p>O envio roda de graça no GitHub Actions. Para receber o resumo desta região, cadastre estas variáveis em <b>Settings → Secrets and variables → Actions → Variables</b> do repositório:</p>
+    <pre id="tgVars"></pre>
+    <button id="copyVars">Copiar variáveis</button>
+    <span id="copyMsg" class="muted"></span>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  Dados: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a>
+  <span id="updated"></span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

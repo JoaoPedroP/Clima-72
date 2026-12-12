@@ -1,0 +1,73 @@
+// Envia o resumo diário (MODE=daily) ou alertas de curto prazo (MODE=alert) para o Telegram.
+// Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, APP_URL,
+//            SEND_AT (ex. 05:30), TZ_NAME (ex. America/Sao_Paulo), ALERT_HOURS (padrão 3), DRY_RUN=1
+import { fetchRegion, telegramReport, telegramAlert, computeAlerts } from '../lib/weather.js';
+
+const env = process.env;
+const MODE = env.MODE || 'daily';
+const lat = Number(env.LAT);
+const lon = Number(env.LON);
+const name = env.REGION_NAME || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+
+if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+  console.error('Defina LAT e LON (variáveis do repositório).');
+  process.exit(1);
+}
+
+// Minutos do dia no fuso indicado.
+function minutesNow(tz) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const get = (t) => Number(p.find((x) => x.type === t).value);
+  return (get('hour') % 24) * 60 + get('minute');
+}
+
+// O agendamento do GitHub roda às 05:00 e pode atrasar; esperamos até o horário exato.
+async function waitUntil(hhmm, tz) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const target = h * 60 + m;
+  const diff = target - minutesNow(tz);
+  if (diff > 0 && diff <= 60) {
+    console.log(`Aguardando ${diff} min até ${hhmm} (${tz})...`);
+    await new Promise((r) => setTimeout(r, diff * 60_000));
+  }
+}
+
+async function send(text) {
+  if (env.DRY_RUN === '1') { console.log(text); return; }
+  const token = env.TELEGRAM_BOT_TOKEN;
+  const chat = env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) throw new Error('Defina os secrets TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.');
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+  });
+  const body = await res.json();
+  if (!body.ok) throw new Error(`Telegram: ${body.description}`);
+  console.log('Mensagem enviada.');
+}
+
+async function fetchWithRetry(tries = 3) {
+  for (let i = 1; ; i++) {
+    try { return await fetchRegion(lat, lon); } catch (e) {
+      if (i >= tries) throw e;
+      console.warn(`Falha (${e.message}), nova tentativa em ${i * 20}s`);
+      await new Promise((r) => setTimeout(r, i * 20_000));
+    }
+  }
+}
+
+if (MODE === 'daily' && env.SEND_AT && env.GITHUB_EVENT_NAME === 'schedule') {
+  await waitUntil(env.SEND_AT, env.TZ_NAME || 'America/Sao_Paulo');
+}
+
+const locs = await fetchWithRetry();
+
+if (MODE === 'alert') {
+  const hours = Number(env.ALERT_HOURS || 3);
+  const severe = computeAlerts(locs, hours).filter((a) => a.level >= 2);
+  if (!severe.length) { console.log(`Nenhum alerta severo nas próximas ${hours} h.`); process.exit(0); }
+  await send(telegramAlert(name, severe, env.APP_URL));
+} else {
+  await send(telegramReport(name, locs, env.APP_URL));
+}

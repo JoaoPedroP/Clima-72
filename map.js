@@ -4,6 +4,10 @@ import { RADIUS_KM, fmtTime, fmtDate, sampleGrid } from './lib/weather.js?v=dev'
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
+const ICON_LAYERS = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zm-9 9l9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const ICON_CENTER = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const ICON_FULL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_EXIT = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- paletas ----------
@@ -62,6 +66,7 @@ export function createWeatherMap(el, { onPick }) {
 
   const map = L.map(el, { zoomSnap: 0.25, minZoom: 6, zoomControl: false, attributionControl: true }).setView([-6.17, -47.36], 8);
   L.control.zoom({ position: 'topleft' }).addTo(map);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   // Fundo escuro gratuito e sem chave (Esri Dark Gray). Se falhar, usa OpenStreetMap escurecido.
   map.createPane('labels').style.zIndex = 480;
   map.getPane('labels').style.pointerEvents = 'none';
@@ -202,10 +207,18 @@ export function createWeatherMap(el, { onPick }) {
   // ---------- controles sobre o mapa ----------
   const ui = L.DomUtil.create('div', 'wx-ui', map.getContainer());
   ui.innerHTML = `
-    <nav class="wx-layers" aria-label="Camadas">
-      ${Object.entries(LAYERS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === st.layer ? 'on' : ''}">${l.label}</button>`).join('')}
-      <label class="wx-radar"><input type="checkbox"> Radar agora</label>
-    </nav>
+    <div class="wx-tools" role="group" aria-label="Ajustes do mapa">
+      <button type="button" class="wx-tool wx-center-btn" aria-label="Centralizar no raio de 40 km" title="Centralizar">${ICON_CENTER}</button>
+      <button type="button" class="wx-tool wx-full-btn" aria-label="Abrir mapa em tela cheia" title="Tela cheia">${ICON_FULL}</button>
+    </div>
+    <div class="wx-layers">
+      <button type="button" class="wx-layer-btn" aria-expanded="false" aria-haspopup="true">${ICON_LAYERS}<span>${LAYERS[st.layer].label}</span></button>
+      <div class="wx-menu" hidden>
+        ${Object.entries(LAYERS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === st.layer ? 'on' : ''}" aria-pressed="${k === st.layer}">${l.label}</button>`).join('')}
+        <label class="wx-radar"><input type="checkbox"> Radar agora</label>
+      </div>
+    </div>
+    <button type="button" class="wx-exit" hidden>${ICON_EXIT}<span>Sair da tela cheia</span></button>
     <div class="wx-bottom">
       <div class="wx-legend"></div>
       <div class="wx-time">
@@ -222,11 +235,41 @@ export function createWeatherMap(el, { onPick }) {
   const $q = (s) => ui.querySelector(s);
   const slider = $q('input[type=range]');
 
-  ui.querySelectorAll('.wx-layers button').forEach((b) => b.addEventListener('click', () => {
-    ui.querySelectorAll('.wx-layers button').forEach((x) => x.classList.toggle('on', x === b));
+  // Camadas: um botão discreto que abre a lista.
+  const layerBtn = $q('.wx-layer-btn'), menu = $q('.wx-menu');
+  const openMenu = (open) => { menu.hidden = !open; layerBtn.setAttribute('aria-expanded', String(open)); };
+  layerBtn.addEventListener('click', () => openMenu(menu.hidden));
+  map.on('click movestart', () => openMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openMenu(false); });
+  menu.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => {
+    menu.querySelectorAll('button[data-k]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     st.layer = b.dataset.k;
+    layerBtn.querySelector('span').textContent = LAYERS[st.layer].label;
+    openMenu(false);
     redraw();
   }));
+
+  // Centralizar e tela cheia (usa a tela cheia do navegador quando existe; no iPhone, ocupa a janela inteira).
+  const fitRegion = () => st.region && map.fitBounds(circle.getBounds(), { padding: [30, 30] });
+  $q('.wx-center-btn').addEventListener('click', fitRegion);
+  const fullBtn = $q('.wx-full-btn'), exitBtn = $q('.wx-exit');
+  let full = false;
+  function setFull(on) {
+    if (on === full) return;
+    full = on;
+    el.classList.toggle('wx-full', on);
+    document.documentElement.classList.toggle('wx-lock', on);
+    exitBtn.hidden = !on;
+    fullBtn.hidden = on;
+    if (on && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setTimeout(() => { map.invalidateSize(); fitRegion(); }, 120);
+    (on ? exitBtn : fullBtn).focus();
+  }
+  fullBtn.addEventListener('click', () => setFull(true));
+  exitBtn.addEventListener('click', () => setFull(false));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && full) setFull(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && full && !document.fullscreenElement) setFull(false); });
   $q('.wx-radar input').addEventListener('change', (e) => {
     if (!radar) { e.target.checked = false; return; }
     if (e.target.checked) radar.addTo(map); else map.removeLayer(radar);
@@ -270,7 +313,11 @@ export function createWeatherMap(el, { onPick }) {
   function drawDays() {
     const days = [];
     st.grid.times.forEach((t, i) => { if (i === 0 || t.endsWith('T00:00')) days.push([i, t]); });
-    $q('.wx-days').innerHTML = days.map(([i, t]) => `<span style="left:${(i / 71) * 100}%">${i === 0 ? 'hoje' : esc(fmtDate(t.slice(0, 10)))}</span>`).join('');
+    const n = Math.max(1, st.grid.times.length - 1);
+    // Não deixa rótulos colados (ex.: "Hoje" às 22h e o dia seguinte logo depois).
+    const shown = days.filter(([i]) => i === 0 || i >= n * 0.12);
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    $q('.wx-days').innerHTML = shown.map(([i, t]) => `<span style="left:${(i / n) * 100}%">${i === 0 ? 'Hoje' : esc(cap(fmtDate(t.slice(0, 10)).split(' ')[0]))}</span>`).join('');
   }
 
   // ---------- leitura de valores ----------

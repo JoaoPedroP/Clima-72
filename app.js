@@ -2,8 +2,8 @@ import {
   RADIUS_KM, fetchRegion, windowHours, describeCode, dailySummary, computeAlerts,
   alertText, fmtTime, fmtDate, regionStats,
   fetchGrid,
-} from './lib/weather.js';
-import { createWeatherMap } from './map.js';
+} from './lib/weather.js?v=dev';
+import { createWeatherMap } from './map.js?v=dev';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

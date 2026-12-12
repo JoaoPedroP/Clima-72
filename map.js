@@ -1,5 +1,5 @@
 // Mapa meteorológico: campo de cores contínuo + partículas de vento animadas.
-import { RADIUS_KM, fmtTime, fmtDate, sampleGrid } from './lib/weather.js';
+import { RADIUS_KM, fmtTime, fmtDate, sampleGrid } from './lib/weather.js?v=dev';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,7 +56,7 @@ function screenCanvas(map, paneName, z, draw) {
 }
 
 export function createWeatherMap(el, { onPick }) {
-  const st = { grid: null, layer: 'temp', hour: 0, region: null, playing: null };
+  const st = { grid: null, layer: 'precip', hour: 0, region: null, playing: null };
 
   const map = L.map(el, { zoomSnap: 0.25, minZoom: 6, zoomControl: false, attributionControl: true }).setView([-6.17, -47.36], 8);
   L.control.zoom({ position: 'topleft' }).addTo(map);

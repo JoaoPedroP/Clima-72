@@ -68,6 +68,11 @@ if (MODE === 'daily' && env.SEND_AT && env.GITHUB_EVENT_NAME === 'schedule') {
 
 const locs = await fetchWithRetry();
 
+// Link único a cada envio, para o navegador do Telegram não abrir uma versão guardada em cache.
+if (env.APP_URL) {
+  try { const u = new URL(env.APP_URL); u.searchParams.set('t', Date.now().toString(36)); env.APP_URL = u.toString(); } catch {}
+}
+
 if (MODE === 'alert') {
   const hours = Number(env.ALERT_HOURS || 3);
   const severe = computeAlerts(locs, hours).filter((a) => a.level >= 2);

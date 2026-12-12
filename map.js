@@ -239,7 +239,7 @@ export function createWeatherMap(el, { onPick }) {
     let last = performance.now();
     const step = (t) => {
       const dt = (t - last) / 1000; last = t;
-      setHour((st.hour + dt * 1.6) % 71);      // ~1,6 h de previsão por segundo
+      setHour((st.hour + dt * 1.6) % ((st.grid?.times.length || 72) - 1));      // ~1,6 h de previsão por segundo
       st.playing = requestAnimationFrame(step);
     };
     st.playing = requestAnimationFrame(step);
@@ -248,6 +248,7 @@ export function createWeatherMap(el, { onPick }) {
 
   let lastWindHour = -1;
   function setHour(h) {
+    if (st.grid) h = Math.min(h, st.grid.times.length - 1);
     st.hour = h;
     slider.value = Math.floor(h);
     if (!st.grid) return;

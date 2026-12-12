@@ -64,3 +64,24 @@ test('grade 11x11, campos por hora e interpolação', () => {
   assert.ok(v > 10 && v < 30, `v=${v}`);
   assert.equal(sampleGrid(grid, grid.fields.temp[0], 10, 10), null);
 });
+
+test('reanchor recoloca a janela na hora local atual', async () => {
+  const { normalize, reanchor } = await import('../lib/weather.js');
+  const { fakeLocation } = await import('./fixture.mjs');
+  const loc = normalize(fakeLocation(0));
+  // 2026-12-12T10:20 em Brasília (UTC-3) = 13:20 UTC
+  const r = reanchor(loc, Date.UTC(2026, 11, 12, 13, 20));
+  assert.equal(r.hours[r.startIndex].time, '2026-12-12T10:00');
+  assert.equal(reanchor(loc, Date.UTC(2027, 0, 1)), null);
+});
+
+test('getJson tenta de novo após falha de rede e não repete erro 400', async () => {
+  const { getJson } = await import('../lib/weather.js');
+  let n = 0;
+  const flaky = async () => { if (n++ === 0) throw new TypeError('fetch failed'); return { ok: true, json: async () => ({ ok: 1 }) }; };
+  assert.deepEqual(await getJson('x', flaky), { ok: 1 });
+  let m = 0;
+  const bad = async () => { m++; return { ok: false, status: 400 }; };
+  await assert.rejects(getJson('x', bad), /400/);
+  assert.equal(m, 1);
+});

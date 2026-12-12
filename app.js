@@ -1,6 +1,6 @@
 import {
   RADIUS_KM, fetchRegion, windowHours, describeCode, dailySummary, computeAlerts,
-  fmtTime, fmtDate, regionStats, fetchGrid,
+  fmtTime, fmtDate, regionStats, fetchGrid, reanchor,
 } from './lib/weather.js?v=dev';
 import { createWeatherMap } from './map.js?v=dev';
 import { runScene } from './scene.js?v=dev';
@@ -369,14 +369,66 @@ async function reverseName(lat, lon) {
   } catch { return null; }
 }
 
+// ---------- cache no navegador: mostra a última previsão na hora e atualiza em seguida ----------
+const DATA_KEY = 'clima72.data', GRID_KEY = 'clima72.grid', MAX_AGE = 6 * 3600e3;
+const near = (c, lat, lon) => c && Math.abs(c.lat - lat) < 1e-3 && Math.abs(c.lon - lon) < 1e-3 && Date.now() - c.at < MAX_AGE;
+function loadData(lat, lon) {
+  try {
+    const c = JSON.parse(localStorage.getItem(DATA_KEY));
+    if (!near(c, lat, lon)) return null;
+    const locs = c.locs.map((l) => reanchor(l));
+    return locs.every((l) => l && l.hours.length - l.startIndex >= 48) ? { at: c.at, locs } : null;
+  } catch { return null; }
+}
+function saveData(lat, lon, locs) {
+  try { localStorage.setItem(DATA_KEY, JSON.stringify({ lat, lon, at: Date.now(), locs })); } catch {}
+}
+function loadGrid(lat, lon) {
+  try {
+    const c = JSON.parse(localStorage.getItem(GRID_KEY));
+    if (!near(c, lat, lon)) return null;
+    const shift = Math.floor(Date.now() / 3600e3) - Math.floor(c.at / 3600e3);
+    if (c.g.times.length - shift < 48) return null;
+    const fields = Object.fromEntries(Object.entries(c.g.fields).map(([k, hs]) => [k, hs.slice(shift).map((a) => Float32Array.from(a))]));
+    return { ...c.g, times: c.g.times.slice(shift), fields };
+  } catch { return null; }
+}
+function saveGrid(lat, lon, g) {
+  const fields = Object.fromEntries(Object.entries(g.fields).map(([k, hs]) => [k, hs.map((a) => Array.from(a, (v) => Math.round(v * 10) / 10))]));
+  try { localStorage.setItem(GRID_KEY, JSON.stringify({ lat, lon, at: Date.now(), g: { ...g, points: undefined, fields } })); } catch {}
+}
+
+function showData(locs, keepIdx) {
+  state.locs = locs;
+  state.w = windowHours(locs[0]);
+  targets.length = 0;
+  $('hour').max = state.w.length - 1;
+  renderPresets(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
+  setIdx(keepIdx ? state.idx : 0, { keepPlay: keepIdx });
+  $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
+}
+function status(text) { $('status').hidden = !text; $('status').textContent = text || ''; }
+
 let reqId = 0, cities = null;
 async function selectRegion(lat, lon, name, { quiet } = {}) {
   const id = ++reqId;
   state.region = { lat, lon, name: name || `${lat.toFixed(3)}, ${lon.toFixed(3)}` };
   $('regionName').textContent = state.region.name;
-  if (!quiet) { $('when').textContent = 'Atualizando previsão…'; wmap.setRegion(lat, lon); }
-  fetchGrid(lat, lon).then((g) => { if (id === reqId) { wmap.setGrid(g); wmap.setHour(state.idx); } }).catch((e) => console.warn('grade do mapa:', e.message));
+  let shown = !!quiet;
   if (!quiet) {
+    wmap.setRegion(lat, lon);
+    const cached = loadData(lat, lon);
+    if (cached) {
+      showData(cached.locs, false);
+      shown = true;
+      const m = Math.round((Date.now() - cached.at) / 60e3);
+      status(m < 2 ? 'Atualizando…' : `Dados de ${m < 60 ? `${m} min` : `${Math.round(m / 60)} h`} atrás · atualizando…`);
+    } else {
+      state.locs = []; state.w = [];
+      $('when').textContent = 'Carregando previsão…';
+    }
+    const g = loadGrid(lat, lon);
+    if (g) { wmap.setGrid(g); wmap.setHour(state.idx); }
     cities = null;
     fetchCities(lat, lon).then((c) => { if (id !== reqId) return; cities = c; wmap.setCities(c); if (state.locs.length) renderMapText(c); }).catch((e) => console.warn('cidades vizinhas:', e.message));
   }
@@ -385,20 +437,23 @@ async function selectRegion(lat, lon, name, { quiet } = {}) {
   });
   save();
   renderTelegram();
+  // A previsão principal vai primeiro; a grade do mapa (maior) só depois, para não disputar a conexão.
   try {
     const locs = await fetchRegion(lat, lon);
     if (id !== reqId) return;
-    state.locs = locs;
-    state.w = windowHours(locs[0]);
-    targets.length = 0;
-    $('hour').max = state.w.length - 1;
-    renderPresets(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
-    setIdx(quiet ? state.idx : 0, { keepPlay: quiet });
-    $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
+    showData(locs, shown);
+    status('');
+    saveData(lat, lon, locs);
   } catch (e) {
     if (id !== reqId) return;
-    $('when').textContent = `Não foi possível carregar a previsão (${e.message}). Tente de novo.`;
+    if (shown) status('Sem conexão com a previsão agora; mostrando os últimos dados.');
+    else $('when').textContent = `Não foi possível carregar a previsão (${e.message}). Tente de novo.`;
   }
+  fetchGrid(lat, lon).then((g) => {
+    if (id !== reqId) return;
+    wmap.setGrid(g); wmap.setHour(state.idx);
+    saveGrid(lat, lon, g);
+  }).catch((e) => console.warn('grade do mapa:', e.message));
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state.region)); } catch {} }
 

@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tilecache.rainviewer.com; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://nominatim.openstreetmap.org https://overpass-api.de; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tilecache.rainviewer.com; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://nominatim.openstreetmap.org https://overpass-api.de; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070B14">
 <title>Clima 72 — monitoramento regional</title>
 <meta name="description" content="Clima atual e previsão de 72 horas em um raio de 40 km, com céu animado, mapa interativo, radar e alertas.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Geist:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preload" href="vendor/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="lib/weather.js?v=dev">
+<link rel="modulepreload" href="map.js?v=dev">
+<link rel="modulepreload" href="scene.js?v=dev">
+<link rel="modulepreload" href="app.js?v=dev">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css?v=dev">
 </head>
@@ -37,6 +42,7 @@
   <div class="hero-top">
     <span class="chip" id="when" aria-live="polite">Carregando previsão…</span>
     <button type="button" class="chip-btn" id="goNow" hidden>Voltar para agora</button>
+    <span class="chip soft" id="status" role="status" hidden></span>
   </div>
   <div class="hero-body">
     <h1 id="head">&nbsp;</h1>

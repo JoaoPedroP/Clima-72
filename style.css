@@ -1,4 +1,6 @@
 /* Clima 72 — visual escuro "premium" */
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:300 800;font-display:swap;src:url(vendor/fonts/bricolage-grotesque-latin.woff2) format("woff2")}
+@font-face{font-family:Geist;font-style:normal;font-weight:400 600;font-display:swap;src:url(vendor/fonts/geist-latin.woff2) format("woff2")}
 :root{
   color-scheme:dark;
   --bg:#070B14;
@@ -17,6 +19,7 @@
   --disp:"Bricolage Grotesque",Geist,system-ui,sans-serif;
 }
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#13203d 0%,transparent 60%),var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}
@@ -52,6 +55,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(7,11,20,.94) 0%,rgba(7,11,20,.7) 30%,rgba(7,11,20,0) 88%)}
 .hero-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .chip{display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(7,11,20,.55);backdrop-filter:blur(8px);font-size:15px;font-weight:500;text-shadow:var(--shadow)}
+.chip.soft{color:#D5DCE8;font-size:13px;padding:6px 12px}
 .chip-btn{min-height:40px;border-radius:999px;background:var(--accent);color:#1a1205;border:0}
 .chip-btn:hover{background:#ffc46d}
 .hero-body{text-shadow:var(--shadow)}

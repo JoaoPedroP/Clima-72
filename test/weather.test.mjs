@@ -11,11 +11,11 @@ const haversine = (a, b) => {
 };
 const fakeFetch = async () => ({ ok: true, json: async () => fakeRegion() });
 
-test('15 pontos, o mais distante a 72 km', () => {
+test('15 pontos, o mais distante a 40 km', () => {
   const pts = samplePoints(-23.55, -46.63);
   assert.equal(pts.length, 15);
   const max = Math.max(...pts.map((p) => haversine(pts[0], p)));
-  assert.ok(Math.abs(max - 72) < 0.5, `max=${max}`);
+  assert.ok(Math.abs(max - 40) < 0.5, `max=${max}`);
   assert.match(forecastUrl(pts), /latitude=-23\.5500%2C/);
 });
 
@@ -44,7 +44,8 @@ test('resumo diário e mensagem do Telegram', async () => {
   assert.equal(d[0].precip, 9.6);
   const msg = telegramReport('São Paulo <SP>', locs, 'https://x.github.io/clima72/');
   assert.match(msg, /São Paulo &lt;SP&gt;/);
-  assert.match(msg, /Hoje:/);
-  assert.match(msg, /Alertas/);
+  assert.match(msg, /<b>Hoje<\/b>  15°–29°/);
+  assert.match(msg, /Chuva muito forte · dom 16h/);
+  assert.ok(msg.split('\n').length <= 14, 'mensagem curta');
   console.log('\n' + msg);
 });

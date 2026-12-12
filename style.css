@@ -90,8 +90,16 @@ tr.hot td{color:var(--accent);font-weight:600}
 .foot{padding-block:32px;color:var(--muted);font-size:14px}
 .foot span{display:block;margin-top:4px}
 
-/* marcadores do mapa */
-.pin{display:flex;align-items:center;justify-content:center;border-radius:999px;font:700 14px/1 Barlow,sans-serif;color:#10202c;box-shadow:0 1px 4px #0006;border:2px solid #fff;width:44px;height:28px}
-.pin.c{width:54px;height:34px;font-size:16px;border-color:#10202c}
+.field{image-rendering:auto;transition:opacity .2s}
+.arrow{display:flex;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 1px 2px #0006)}
+.arrow svg{width:100%;height:100%;overflow:visible}
+.arrow path{fill:none;stroke:#10202c;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.arrow .flow{stroke-dasharray:4 3;animation:flow 1.5s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.legend{background:#fffffff0;color:#10202c;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px #0003;font-size:13px;width:230px}
+.legend .bar{position:relative;height:10px;border-radius:5px;margin:6px 0 4px}
+.legend .bar i{position:absolute;top:-3px;height:16px;border:2px solid #10202c;border-radius:6px}
+.legend .ticks{display:flex;justify-content:space-between;gap:6px;color:#3b4b57}
+.probe{font-size:14px}
 .leaflet-container{font-family:Barlow,sans-serif}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

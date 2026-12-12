@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clima 72 — monitoramento regional</title>
-<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 72 km, com mapa interativo, radar e alertas.">
+<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 40 km, com mapa interativo, radar e alertas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -15,7 +15,7 @@
   <div class="wrap top-in">
     <div class="where">
       <h1 id="regionName">Carregando região…</h1>
-      <p id="regionMeta" class="meta">Raio de 72 km · 15 pontos de previsão</p>
+      <p id="regionMeta" class="meta">Raio de 40 km · 15 pontos de previsão</p>
       <form id="searchForm" class="search" autocomplete="off">
         <input id="searchInput" type="search" placeholder="Buscar cidade (ex.: Campinas)" aria-label="Buscar cidade">
         <button type="submit">Buscar</button>
@@ -36,7 +36,7 @@
 <main class="wrap">
   <section class="grid">
     <div class="map-card">
-      <div id="map" role="application" aria-label="Mapa interativo. Clique para escolher uma nova região."></div>
+      <div id="map" role="application" aria-label="Mapa interativo. Passe o mouse ou toque dentro do raio para ver os valores."></div>
       <div class="controls">
         <div class="layers" role="tablist" aria-label="Camada do mapa">
           <button data-layer="temp" class="on">Temperatura</button>
@@ -51,7 +51,7 @@
         <input type="range" id="hourSlider" min="0" max="71" value="0" aria-label="Hora da previsão">
         <output id="hourLabel">agora</output>
       </div>
-      <p class="hint">Clique no mapa ou arraste o marcador para trocar a região.</p>
+      <p class="hint">Passe o mouse ou toque no mapa para ver o valor em qualquer ponto · setas = direção e força do vento · arraste o marcador vermelho ou toque fora do círculo para mudar a região.</p>
     </div>
 
     <aside class="side">

@@ -1,9 +1,14 @@
 // Envia o resumo diário (MODE=daily) ou alertas de curto prazo (MODE=alert) para o Telegram.
 // Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, APP_URL,
 //            SEND_AT (ex. 05:30), TZ_NAME (ex. America/Sao_Paulo), ALERT_HOURS (padrão 3), DRY_RUN=1
+import { readFileSync } from 'node:fs';
 import { fetchRegion, telegramReport, telegramAlert, computeAlerts } from '../lib/weather.js';
 
-const env = process.env;
+// Região padrão em config/region.json; variáveis do repositório (vars.*) têm prioridade.
+let fileCfg = {};
+try { fileCfg = JSON.parse(readFileSync(new URL('../config/region.json', import.meta.url), 'utf8')); } catch {}
+const env = { ...process.env };
+for (const [k, v] of Object.entries(fileCfg)) if (!env[k]) env[k] = v;
 const MODE = env.MODE || 'daily';
 const lat = Number(env.LAT);
 const lon = Number(env.LON);

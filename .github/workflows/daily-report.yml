@@ -20,7 +20,7 @@ jobs:
         env:
           MODE: daily
           SEND_AT: '05:30'
-          TZ_NAME: ${{ vars.TZ_NAME || 'America/Sao_Paulo' }}
+          TZ_NAME: ${{ vars.TZ_NAME }}
           LAT: ${{ vars.LAT }}
           LON: ${{ vars.LON }}
           REGION_NAME: ${{ vars.REGION_NAME }}

@@ -31,7 +31,7 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 5. **Variáveis** (mesma tela, aba *Variables*): abra o app, escolha a região e copie o bloco da seção "Resumo diário às 05:30": `LAT`, `LON`, `REGION_NAME`, `APP_URL`. Opcional: `TZ_NAME` (padrão `America/Sao_Paulo`).
 6. **Teste:** Actions → "Resumo diário (Telegram)" → *Run workflow*. A mensagem chega na hora.
 
-Para trocar a região do Telegram depois, basta atualizar `LAT`, `LON` e `REGION_NAME`.
+A região do Telegram fica em `config/region.json` (edite pelo próprio GitHub para trocar). Variáveis do repositório com o mesmo nome, se existirem, têm prioridade sobre o arquivo.
 
 ## Agendamentos
 - **Resumo diário:** dispara às 05:00 (Brasília) e espera até 05:30 exatas para enviar. O agendador do GitHub costuma atrasar alguns minutos, e essa folga de 30 min absorve o atraso.

@@ -328,8 +328,13 @@ export function createWeatherMap(el, { onPick }) {
     o.dir = sampleGrid(st.grid, st.grid.fields.dir[Math.round(h)], lat, lon);
     return o.temp === null ? null : o;
   }
+  // No celular o toque gera um "mousemove" falso; a dica de valor só aparece com mouse de verdade.
+  let pointer = 'mouse';
+  el.addEventListener('pointerdown', (e) => { pointer = e.pointerType; }, true);
+  el.addEventListener('pointermove', (e) => { pointer = e.pointerType; }, true);
+  const onOverlay = (e) => e.originalEvent?.target?.closest?.('.leaflet-popup, .wx-ui');
   map.on('mousemove', (e) => {
-    if (!st.grid) return;
+    if (!st.grid || pointer !== 'mouse' || onOverlay(e)) { map.closeTooltip(tip); return; }
     const v = valuesAt(e.latlng.lat, e.latlng.lng);
     if (!v) { map.closeTooltip(tip); return; }
     const Lr = LAYERS[st.layer];
@@ -338,8 +343,12 @@ export function createWeatherMap(el, { onPick }) {
   });
   map.on('mouseout', () => map.closeTooltip(tip));
   const DIRS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+  // Toque no mapa com um cartão aberto só fecha o cartão (não abre outro por engano).
+  let lastClose = 0;
+  map.on('popupclose', () => { lastClose = Date.now(); });
   map.on('click', (e) => {
-    if (!st.grid) return;
+    if (!st.grid || onOverlay(e) || Date.now() - lastClose < 400) return;
+    map.closeTooltip(tip);
     const { lat, lng } = e.latlng;
     const v = valuesAt(lat, lng);
     const inside = st.region && map.distance(e.latlng, [st.region.lat, st.region.lon]) <= RADIUS_KM * 1000;

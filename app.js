@@ -1,6 +1,6 @@
 import {
   RADIUS_KM, fetchRegion, windowHours, describeCode, dailySummary, computeAlerts,
-  fmtTime, fmtDate, regionStats, fetchGrid, reanchor,
+  fmtTime, fmtDate, regionStats, fetchGrid, reanchor, getJson,
 } from './lib/weather.js?v=dev';
 import { createWeatherMap } from './map.js?v=dev';
 import { runScene } from './scene.js?v=dev';
@@ -333,13 +333,22 @@ const kmBetween = (a, b, c, d) => {
   const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(x));
 };
+// Dois servidores públicos e gratuitos do Overpass: se o principal falhar ou estiver lotado, tenta o espelho.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function fetchCities(lat, lon) {
-  const key = `clima72.cities.${lat.toFixed(2)},${lon.toFixed(2)}`;
-  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Array.isArray(c.list) && Date.now() - c.at < 30 * 864e5) return c.list; } catch {}
-  const q = `[out:json][timeout:20];node["place"~"^(city|town)$"](around:75000,${lat.toFixed(4)},${lon.toFixed(4)});out 60;`;
-  const r = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`);
-  if (!r.ok) throw new Error(`Overpass ${r.status}`);
-  const j = await r.json();
+  const key = `clima72.cities3.${lat.toFixed(2)},${lon.toFixed(2)}`;
+  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 30 * 864e5) return c.list; } catch {}
+  const q = `[out:json][timeout:15];node["place"~"^(city|town)$"](around:60000,${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
+  let j = null, lastErr = null;
+  for (const host of OVERPASS) {
+    try {
+      j = await getJson(`${host}?data=${encodeURIComponent(q)}`, fetch, { timeoutMs: 15000, retries: 0 });
+      // O Overpass às vezes responde 200 com lista vazia e um aviso de erro: trata como falha.
+      if (j?.remark && !j.elements?.length) throw new Error(String(j.remark).slice(0, 80));
+      break;
+    } catch (e) { lastErr = e; j = null; }
+  }
+  if (!j) throw lastErr || new Error('Overpass indisponível');
   const list = (j.elements || [])
     .map((e) => ({ name: String(e.tags?.['name:pt'] || e.tags?.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40), lat: Number(e.lat), lon: Number(e.lon) }))
     .filter((c) => c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon))
@@ -347,7 +356,8 @@ async function fetchCities(lat, lon) {
     .filter((c) => c.km > 2)
     .sort((a, b) => a.km - b.km)
     .slice(0, 12);
-  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch {}
+  // Só guarda resultado com cidades (lista vazia pode ser falha passageira).
+  if (list.length) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch {} }
   return list;
 }
 

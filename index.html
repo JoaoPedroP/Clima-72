@@ -3,81 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tilecache.rainviewer.com; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tilecache.rainviewer.com; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://nominatim.openstreetmap.org https://overpass-api.de; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
 <title>Clima 72 — monitoramento regional</title>
-<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 40 km, com mapa interativo, radar e alertas.">
+<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 40 km, com céu animado, mapa interativo, radar e alertas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body>
-<header class="top">
-  <div class="wrap top-in">
-    <div class="where">
-      <h1 id="regionName">Carregando região…</h1>
-      <p id="regionMeta" class="meta">Raio de 40 km</p>
-      <form id="searchForm" class="search" autocomplete="off">
-        <input id="searchInput" type="search" placeholder="Buscar cidade (ex.: Campinas)" aria-label="Buscar cidade">
-        <button type="submit">Buscar</button>
-        <button type="button" id="locateBtn" class="ghost" title="Usar minha localização">Minha localização</button>
-        <ul id="searchResults" class="results" hidden></ul>
-      </form>
-    </div>
-    <div class="now" id="nowBox" aria-live="polite">
-      <div class="now-icon" id="nowIcon"></div>
-      <div>
-        <div class="now-temp" id="nowTemp">--°</div>
-        <div class="now-label" id="nowLabel">—</div>
-      </div>
-    </div>
+<div class="page">
+
+<header class="bar">
+  <div class="brand">
+    <span class="sun-dot" aria-hidden="true"></span>
+    <span class="brand-name">Clima</span>
+    <span class="region" id="regionName">Carregando região…</span>
   </div>
+  <form id="searchForm" class="search" autocomplete="off" role="search">
+    <input id="searchInput" type="search" placeholder="Buscar cidade" aria-label="Buscar cidade">
+    <button type="submit">Buscar</button>
+    <button type="button" id="locateBtn" class="ghost" title="Usar minha localização">Minha localização</button>
+    <ul id="searchResults" class="results" hidden></ul>
+  </form>
 </header>
 
-<section class="wx" aria-label="Mapa meteorológico">
-  <div id="map" role="application" aria-label="Mapa meteorológico interativo. Passe o mouse ou toque para ver os valores."></div>
+<section class="hero" id="hero" aria-label="Condição do tempo na hora escolhida">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+  <div class="hero-top">
+    <span class="chip" id="when" aria-live="polite">Carregando previsão…</span>
+    <button type="button" class="chip-btn" id="goNow" hidden>Voltar para agora</button>
+  </div>
+  <div class="hero-body">
+    <h1 id="head">&nbsp;</h1>
+    <div class="hero-temp">
+      <span class="temp" id="temp">--°</span>
+      <div class="hero-meta">
+        <span class="label" id="label">&nbsp;</span>
+        <span class="next" id="next">&nbsp;</span>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
 </section>
 
-<main class="wrap">
-  <section class="grid">
-    <div class="facts" id="facts"></div>
-    <div>
-      <h2>Alertas para 72 h</h2>
-      <ul class="alerts" id="alerts"><li class="muted">Carregando…</li></ul>
+<section class="card timeline" aria-label="Escolher a hora">
+  <div class="tl-row">
+    <button type="button" class="play" id="play" aria-label="Reproduzir as próximas 72 horas"></button>
+    <div class="tl-track">
+      <label for="hour">Arraste para ver o céu em outra hora, ou aperte o play</label>
+      <input id="hour" type="range" min="0" max="71" step="1" value="0">
     </div>
-  </section>
+  </div>
+  <div class="presets" id="presets"><span class="presets-label">Ver como fica:</span></div>
+</section>
 
-  <section>
-    <h2>Próximas 72 horas no centro da região</h2>
-    <div class="chart" id="chart"></div>
-  </section>
+<section class="block">
+  <div class="block-head">
+    <h2>Próximas 72 horas</h2>
+    <p>Linha: temperatura. Barras: chance de chuva. Toque numa hora para ver o céu.</p>
+  </div>
+  <div class="h72-scroll">
+    <div class="h72">
+      <div class="h72-line">
+        <svg id="tchart" viewBox="0 0 960 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <span class="h72-dot" id="tdot" aria-hidden="true"></span>
+      </div>
+      <div class="h72-bars" id="bars"></div>
+      <div class="h72-labels" id="hlabels"></div>
+    </div>
+  </div>
+</section>
 
-  <section>
-    <h2>Resumo por dia</h2>
-    <div class="days" id="days"></div>
-  </section>
+<section class="block two">
+  <div class="col-days">
+    <h2>Próximos 3 dias</h2>
+    <div class="list" id="days"></div>
+  </div>
+  <div class="col-alerts">
+    <h2>Alertas</h2>
+    <div class="list" id="alerts"></div>
+  </div>
+</section>
 
-  <section>
-    <h2>Pontos monitorados no raio</h2>
-    <div class="scroll"><table id="pointsTable"></table></div>
-  </section>
+<section class="card mapsec">
+  <div class="map-info">
+    <h2>Chuva e vento num raio de 40 km</h2>
+    <p id="mapText" aria-live="polite">&nbsp;</p>
+    <ul class="map-key">
+      <li><span class="k-ring" aria-hidden="true"></span>Anéis de 10, 20, 30 e 40 km</li>
+      <li><span class="k-city" aria-hidden="true"></span>Cidades vizinhas e distância do centro</li>
+      <li><span class="k-wind" aria-hidden="true"></span>Linhas brancas: vento em movimento</li>
+    </ul>
+  </div>
+  <div class="map-wrap">
+    <div id="map" role="application" aria-label="Mapa meteorológico interativo. Passe o mouse ou toque para ver os valores."></div>
+  </div>
+</section>
 
-  <section class="tg">
-    <h2>Resumo diário às 05:30 no Telegram</h2>
-    <p>O envio roda de graça no GitHub Actions. Para receber o resumo desta região, cadastre estas variáveis em <b>Settings → Secrets and variables → Actions → Variables</b> do repositório:</p>
-    <pre id="tgVars"></pre>
-    <button id="copyVars">Copiar variáveis</button>
-    <span id="copyMsg" class="muted"></span>
-  </section>
-</main>
+<details class="card points">
+  <summary>Pontos monitorados no raio</summary>
+  <div class="scroll"><table id="pointsTable"></table></div>
+</details>
 
-<footer class="wrap foot">
-  Dados: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Base © <a href="https://www.esri.com/">Esri</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a>
-  <span id="updated"></span>
+<details class="card tg">
+  <summary>Resumo diário às 05:30 no Telegram</summary>
+  <p>O envio roda de graça no GitHub Actions. Para receber o resumo desta região, use estes valores no arquivo <code>config/region.json</code> do repositório:</p>
+  <pre id="tgVars"></pre>
+  <button type="button" id="copyVars">Copiar valores</button>
+  <span id="copyMsg" class="muted"></span>
+</details>
+
+<footer class="foot">
+  <p>Dados reais: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Base © <a href="https://www.esri.com/">Esri</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a></p>
+  <p id="updated"></p>
 </footer>
 
+</div>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script type="module" src="app.js?v=dev"></script>
 </body>

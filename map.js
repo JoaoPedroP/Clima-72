@@ -79,6 +79,12 @@ export function createWeatherMap(el, { onPick }) {
   map.createPane('outline').style.zIndex = 490;
 
   const circle = L.circle([0, 0], { pane: 'outline', radius: RADIUS_KM * 1000, color: '#ffffff', weight: 1.5, opacity: 0.85, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
+  // Anéis de distância (10, 20, 30 km) com rótulo em km no topo de cada anel, inclusive o de 40 km.
+  const RINGS = [10, 20, 30, RADIUS_KM];
+  const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
+  const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km} km</span>`, iconSize: [48, 18], iconAnchor: [24, 9] }) }).addTo(map));
+  const cityLayer = L.layerGroup().addTo(map);
   const centerMarker = L.marker([0, 0], {
     draggable: true, keyboard: true, title: 'Centro da região (arraste para mudar)',
     icon: L.divIcon({ className: '', html: '<div class="wx-center"></div>', iconSize: [16, 16] }),
@@ -309,7 +315,23 @@ export function createWeatherMap(el, { onPick }) {
     setRegion(lat, lon) {
       st.region = { lat, lon };
       circle.setLatLng([lat, lon]); centerMarker.setLatLng([lat, lon]);
+      rings.forEach((r) => r.setLatLng([lat, lon]));
+      ringLabels.forEach((m, i) => m.setLatLng([lat + RINGS[i] / 111.32, lon]));
+      cityLayer.clearLayers();
       map.fitBounds(circle.getBounds(), { padding: [30, 30] });
+    },
+    // Hora escolhida na linha do tempo principal (0 = agora).
+    setHour(h) {
+      if (st.playing) stop();
+      setHour(Math.max(0, Math.min(71, h)));
+    },
+    // Cidades vizinhas: [{ name, lat, lon, km }]
+    setCities(list) {
+      cityLayer.clearLayers();
+      for (const c of list) {
+        L.marker([c.lat, c.lon], { pane: 'outline', interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'wx-city', html: `<i></i><span>${esc(c.name)} · ${Math.round(c.km)} km</span>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(cityLayer);
+      }
     },
     setGrid(grid) {
       st.grid = grid;

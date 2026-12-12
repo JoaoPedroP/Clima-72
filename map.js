@@ -2,6 +2,8 @@
 import { RADIUS_KM, fmtTime, fmtDate, sampleGrid } from './lib/weather.js?v=dev';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON_PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- paletas ----------
@@ -201,7 +203,7 @@ export function createWeatherMap(el, { onPick }) {
     <div class="wx-bottom">
       <div class="wx-legend"></div>
       <div class="wx-time">
-        <button type="button" class="wx-play" aria-label="Animar previsão">▶</button>
+        <button type="button" class="wx-play" aria-label="Animar previsão">${ICON_PLAY}</button>
         <div class="wx-track">
           <input type="range" min="0" max="71" step="1" value="0" aria-label="Hora da previsão">
           <div class="wx-days"></div>
@@ -227,7 +229,7 @@ export function createWeatherMap(el, { onPick }) {
   $q('.wx-play').addEventListener('click', () => (st.playing ? stop() : play()));
 
   function play() {
-    $q('.wx-play').textContent = '❚❚';
+    $q('.wx-play').innerHTML = ICON_PAUSE;
     let last = performance.now();
     const step = (t) => {
       const dt = (t - last) / 1000; last = t;
@@ -236,7 +238,7 @@ export function createWeatherMap(el, { onPick }) {
     };
     st.playing = requestAnimationFrame(step);
   }
-  function stop() { if (st.playing) cancelAnimationFrame(st.playing); st.playing = null; $q('.wx-play').textContent = '▶'; }
+  function stop() { if (st.playing) cancelAnimationFrame(st.playing); st.playing = null; $q('.wx-play').innerHTML = ICON_PLAY; }
 
   let lastWindHour = -1;
   function setHour(h) {
@@ -289,13 +291,17 @@ export function createWeatherMap(el, { onPick }) {
     const inside = st.region && map.distance(e.latlng, [st.region.lat, st.region.lon]) <= RADIUS_KM * 1000;
     const div = document.createElement('div');
     div.className = 'wx-pop';
-    div.innerHTML = (v ? `<div class="wx-pop-t">${Math.round(v.temp)}°</div>
-      <div>${esc(fmtTime(st.grid.times[Math.floor(st.hour)]))}</div>
-      <div>Chuva ${v.precip.toFixed(1)} mm/h · nuvens ${Math.round(v.clouds)}%</div>
-      <div>Vento ${Math.round(v.wind)} km/h de ${DIRS[Math.round(v.dir / 45) % 8]} · rajadas ${Math.round(v.gust)}</div>` : '<div>Fora da área com previsão.</div>')
+    const n1 = (x) => x.toFixed(1).replace('.', ',');
+    div.innerHTML = (v ? `<div class="wx-pop-h"><b>${Math.round(v.temp)}°</b><span>${esc(fmtTime(st.grid.times[Math.floor(st.hour)]))}</span></div>
+      <dl>
+        <div><dt>Chuva</dt><dd>${n1(v.precip)} mm/h</dd></div>
+        <div><dt>Nuvens</dt><dd>${Math.round(v.clouds)}%</dd></div>
+        <div><dt>Vento</dt><dd>${Math.round(v.wind)} km/h ${DIRS[Math.round(v.dir / 45) % 8]}</dd></div>
+        <div><dt>Rajadas</dt><dd>${Math.round(v.gust)} km/h</dd></div>
+      </dl>` : '<div>Fora da área com previsão.</div>')
       + (inside ? '' : '<button type="button">Monitorar este local</button>');
     div.querySelector('button')?.addEventListener('click', () => { map.closePopup(); onPick(lat, lng); });
-    L.popup({ maxWidth: 260 }).setLatLng(e.latlng).setContent(div).openOn(map);
+    L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(e.latlng).setContent(div).openOn(map);
   });
 
   return {

@@ -100,7 +100,7 @@ tr.hot td{color:var(--accent);font-weight:600}
 .wx-bar{position:relative;flex:1;max-width:420px;min-width:180px;height:12px;border-radius:6px}
 .wx-bar i{position:absolute;top:13px;transform:translateX(-50%);font-style:normal;font-size:12px;color:#cdd6de}
 .wx-time{display:flex;align-items:center;gap:12px;margin-top:10px}
-.wx-play{width:44px;flex:none;padding:0;border-radius:50%;background:#fff;color:#0f161d;font-size:15px}
+.wx-play{width:44px;flex:none;padding:0;border-radius:50%;background:#fff;color:#0f161d;display:grid;place-items:center}
 .wx-track{position:relative;flex:1}
 .wx-track input{width:100%;height:28px;accent-color:#fff;margin:0}
 .wx-days{position:relative;height:16px}
@@ -108,9 +108,18 @@ tr.hot td{color:var(--accent);font-weight:600}
 .wx-now{min-width:70px;font:700 20px/1 "Barlow Condensed",sans-serif;text-align:right}
 .wx-tip{background:#0f161de6;color:#fff;border:0;box-shadow:0 2px 8px #0008;font-size:14px}
 .wx-tip::before{border-top-color:#0f161de6}
-.wx-pop{display:grid;gap:2px;font:14px/1.4 Barlow,sans-serif}
-.wx-pop-t{font:700 30px/1 "Barlow Condensed",sans-serif}
-.wx-pop button{margin-top:8px;min-height:38px}
+.wx-popup .leaflet-popup-content-wrapper{background:#0f161df2;color:#eef3f7;border-radius:12px;box-shadow:0 6px 20px #0009}
+.wx-popup .leaflet-popup-tip{background:#0f161df2}
+.wx-popup .leaflet-popup-content{margin:10px 12px}
+.wx-popup a.leaflet-popup-close-button{color:#9aa6b0;top:4px;right:4px}
+.wx-pop{font:13px/1.3 Barlow,sans-serif;width:196px}
+.wx-pop-h{display:flex;align-items:baseline;gap:8px;padding-right:18px}
+.wx-pop-h b{font:700 28px/1 "Barlow Condensed",sans-serif}
+.wx-pop-h span{color:#aab6c0}
+.wx-pop dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:8px 0 0}
+.wx-pop dt{color:#9aa6b0;font-size:11px}
+.wx-pop dd{margin:0;font-weight:600;font-size:14px;white-space:nowrap}
+.wx-pop button{margin-top:10px;min-height:36px;width:100%;font-size:14px}
 .leaflet-control-zoom a{background:#0f161dd9!important;color:#fff!important;border-color:#ffffff22!important}
 .leaflet-control-attribution{background:#0f161daa!important;color:#9aa6b0!important;font-size:11px}
 .leaflet-control-attribution a{color:#cdd6de!important}

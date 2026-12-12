@@ -7,7 +7,7 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 | Parte | Serviço gratuito |
 |---|---|
 | Previsão (15 pontos no raio de 40 km) e busca de cidades | Open-Meteo |
-| Mapa | OpenStreetMap + CARTO (fundo escuro) + Leaflet |
+| Mapa | Esri Dark Gray (fundo escuro, sem chave) + OpenStreetMap + Leaflet |
 | Radar de chuva ao vivo | RainViewer |
 | Hospedagem do app | GitHub Pages |
 | Resumo 05:30 e alertas | GitHub Actions + bot do Telegram |

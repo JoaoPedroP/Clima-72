@@ -60,11 +60,20 @@ export function createWeatherMap(el, { onPick }) {
 
   const map = L.map(el, { zoomSnap: 0.25, minZoom: 6, zoomControl: false, attributionControl: true }).setView([-6.17, -47.36], 8);
   L.control.zoom({ position: 'topleft' }).addTo(map);
-  const attr = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>';
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 18, attribution: attr }).addTo(map);
+  // Fundo escuro gratuito e sem chave (Esri Dark Gray). Se falhar, usa OpenStreetMap escurecido.
   map.createPane('labels').style.zIndex = 480;
   map.getPane('labels').style.pointerEvents = 'none';
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 18, pane: 'labels' }).addTo(map);
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+  const esriAttr = 'Base © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>';
+  const base = L.tileLayer(`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, attribution: esriAttr }).addTo(map);
+  const labels = L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, pane: 'labels' }).addTo(map);
+  let fails = 0, ok = 0;
+  base.on('tileload', () => { ok++; });
+  base.on('tileerror', () => {
+    if (++fails < 4 || ok > 0) return;
+    map.removeLayer(base); map.removeLayer(labels);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, className: 'osm-dark', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>' }).addTo(map);
+  });
   map.createPane('outline').style.zIndex = 490;
 
   const circle = L.circle([0, 0], { pane: 'outline', radius: RADIUS_KM * 1000, color: '#ffffff', weight: 1.5, opacity: 0.85, dashArray: '6 6', fill: false, interactive: false }).addTo(map);

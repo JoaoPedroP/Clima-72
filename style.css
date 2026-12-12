@@ -123,3 +123,4 @@ tr.hot td{color:var(--accent);font-weight:600}
   .wx-bar{min-width:0}
   .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.osm-dark{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.95) saturate(.4)}

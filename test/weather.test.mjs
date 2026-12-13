@@ -45,9 +45,13 @@ test('resumo diário e mensagem do Telegram', async () => {
   assert.equal(d[0].precip, 9.6);
   const msg = telegramReport('São Paulo <SP>', locs, 'https://x.github.io/clima72/');
   assert.match(msg, /São Paulo &lt;SP&gt;/);
-  assert.match(msg, /<b>Hoje<\/b>  15°–29°/);
-  assert.match(msg, /Chuva muito forte · dom 16h/);
-  assert.ok(msg.split('\n').length <= 14, 'mensagem curta');
+  assert.match(msg, /Bom dia, São Paulo &lt;SP&gt;!/);
+  assert.match(msg, /No raio de 40 km em 72 h/);
+  assert.match(msg, /Mín 15° · Máx 29°/);
+  assert.match(msg, /mais provável entre 15h e 19h/);
+  assert.match(msg, /Chuva muito forte, até 28 mm\/h · dom 16h/);
+  assert.ok(msg.split('\n').length <= 28, 'mensagem ainda cabe numa tela');
+  assert.ok(!/undefined|NaN/.test(msg));
   console.log('\n' + msg);
 });
 

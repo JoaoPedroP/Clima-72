@@ -120,8 +120,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .k-city{width:9px;height:9px;border-radius:50%;background:var(--accent);margin:0 3.5px;flex:none}
 .k-wind{width:16px;height:2px;background:#fff;flex:none}
 .map-wrap{border-radius:20px;overflow:hidden;border:1px solid var(--line)}
-.wx-ring-label span{display:inline-block;transform:translateY(-2px);padding:1px 7px;border-radius:999px;background:rgba(7,11,20,.75);color:#EEF2F8;font:600 11px Geist,sans-serif;white-space:nowrap}
-.wx-ring-label{text-align:center}
+.wx-ring-label span{display:inline-block;color:rgba(238,242,248,.75);font:600 10px Geist,sans-serif;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 6px #000}
+.wx-ring-label{text-align:left}
 .wx-city{overflow:visible}
 .wx-city i{display:block;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid #0b1224}
 .wx-city span{position:absolute;left:14px;top:-4px;white-space:nowrap;font:600 12px Geist,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 8px #000}
@@ -358,3 +358,6 @@ html.wx-lock,html.wx-lock body{overflow:hidden}
   .moon svg{width:48px;height:48px}
   .dt-sun h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+.wx-city.nolabel span{display:none}
+.wx-city i{width:8px;height:8px;border-width:1.5px}
+.wx-city span{font-size:11.5px}

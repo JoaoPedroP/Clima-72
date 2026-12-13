@@ -66,14 +66,14 @@ export function createWeatherMap(el, { onPick }) {
 
   const map = L.map(el, { zoomSnap: 0.25, minZoom: 6, zoomControl: false, attributionControl: true }).setView([-6.17, -47.36], 8);
   L.control.zoom({ position: 'topleft' }).addTo(map);
-  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  map.attributionControl.setPrefix(false);
   // Fundo escuro gratuito e sem chave (Esri Dark Gray). Se falhar, usa OpenStreetMap escurecido.
   map.createPane('labels').style.zIndex = 480;
   map.getPane('labels').style.pointerEvents = 'none';
   const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
-  const esriAttr = 'Base © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>';
+  const esriAttr = '© <a href="https://www.esri.com/">Esri</a>, HERE, Garmin · © <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://leafletjs.com">Leaflet</a>';
   const base = L.tileLayer(`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, attribution: esriAttr }).addTo(map);
-  const labels = L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, pane: 'labels' }).addTo(map);
+  const labels = L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, minZoom: 10, pane: 'labels' }).addTo(map);
   let fails = 0, ok = 0;
   base.on('tileload', () => { ok++; });
   base.on('tileerror', () => {
@@ -88,7 +88,7 @@ export function createWeatherMap(el, { onPick }) {
   const RINGS = [10, 20, 30, RADIUS_KM];
   const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
   const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
-    icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km} km</span>`, iconSize: [48, 18], iconAnchor: [24, 9] }) }).addTo(map));
+    icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km === RADIUS_KM ? `${km} km` : km}</span>`, iconSize: [40, 14], iconAnchor: [-3, 7] }) }).addTo(map));
   const cityLayer = L.layerGroup().addTo(map);
   const centerMarker = L.marker([0, 0], {
     draggable: true, keyboard: true, title: 'Centro da região (arraste para mudar)',
@@ -157,7 +157,7 @@ export function createWeatherMap(el, { onPick }) {
     ctx.clearRect(0, 0, s.x, s.y);
     const b = map.getBounds();
     view = { w: s.x, h: s.y, north: b.getNorth(), south: b.getSouth(), west: b.getWest(), east: b.getEast(), k: 0.018 * 2 ** (map.getZoom() - 8) };
-    const count = Math.min(2600, Math.round((s.x * s.y) / 900));
+    const count = Math.min(1400, Math.round((s.x * s.y) / 1700));
     parts = Array.from({ length: count }, () => spawn({}));
   });
   function spawn(p) {
@@ -180,7 +180,7 @@ export function createWeatherMap(el, { onPick }) {
     ctx.fillStyle = 'rgba(0,0,0,0.9)';
     ctx.fillRect(0, 0, view.w, view.h);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (const p of parts) {
@@ -349,6 +349,30 @@ export function createWeatherMap(el, { onPick }) {
   // Toque no mapa com um cartão aberto só fecha o cartão (não abre outro por engano).
   let lastClose = 0;
   map.on('popupclose', () => { lastClose = Date.now(); });
+  // Mostra só os nomes que cabem sem encostar em outro (os mais perto do centro têm prioridade);
+  // as demais cidades ficam só com o ponto, e o nome aparece ao tocar.
+  function declutter() {
+    const placed = [];
+    const hit = (r) => placed.some((p) => r.left < p.right + 6 && r.right > p.left - 6 && r.top < p.bottom + 3 && r.bottom > p.top - 3);
+    const box = el.getBoundingClientRect();
+    for (const sel of ['.wx-ring-label span', '.wx-center', '.wx-layers', '.wx-tools', '.leaflet-control-zoom', '.wx-bottom', '.leaflet-control-attribution']) {
+      el.querySelectorAll(sel).forEach((n) => placed.push(n.getBoundingClientRect()));
+    }
+    const ms = [];
+    cityLayer.eachLayer((m) => ms.push(m));
+    ms.sort((a, b) => (b === openCity) - (a === openCity) || map.distance(a.getLatLng(), map.getCenter()) - map.distance(b.getLatLng(), map.getCenter()));
+    for (const m of ms) {
+      const e = m.getElement();
+      if (!e) continue;
+      e.classList.remove('nolabel');
+      const r = e.querySelector('span').getBoundingClientRect();
+      const out = r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
+      if (m !== openCity && (out || hit(r))) e.classList.add('nolabel');
+      else placed.push(r);
+    }
+  }
+  map.on('zoomend moveend resize', () => requestAnimationFrame(declutter));
+
   // Cartão com o tempo de um ponto (clique no mapa) ou de uma cidade vizinha (toque no nome).
   let openCity = null;
   function openPoint(latlng, city) {
@@ -377,7 +401,7 @@ export function createWeatherMap(el, { onPick }) {
     });
     L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', offset: city ? [0, -4] : [0, 7], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(latlng).setContent(div).openOn(map);
   }
-  map.on('popupclose', () => { openCity?.getElement()?.classList.remove('on'); openCity = null; });
+  map.on('popupclose', () => { openCity?.getElement()?.classList.remove('on'); openCity = null; declutter(); });
   map.on('click', (e) => {
     if (!st.grid || onOverlay(e) || Date.now() - lastClose < 400) return;
     openPoint(e.latlng);
@@ -385,11 +409,12 @@ export function createWeatherMap(el, { onPick }) {
 
   return {
     map,
-    setRegion(lat, lon) {
+    setRegion(lat, lon, name) {
       st.region = { lat, lon };
+      st.regionName = name || '';
       circle.setLatLng([lat, lon]); centerMarker.setLatLng([lat, lon]);
       rings.forEach((r) => r.setLatLng([lat, lon]));
-      ringLabels.forEach((m, i) => m.setLatLng([lat + RINGS[i] / 111.32, lon]));
+      ringLabels.forEach((m, i) => m.setLatLng([lat, lon + RINGS[i] / (111.32 * Math.cos((lat * Math.PI) / 180))]));
       cityLayer.clearLayers();
       map.fitBounds(circle.getBounds(), { padding: [30, 30] });
     },
@@ -401,16 +426,21 @@ export function createWeatherMap(el, { onPick }) {
     // Cidades vizinhas: [{ name, lat, lon, km }]
     setCities(list) {
       cityLayer.clearLayers();
+      // A própria cidade escolhida não entra como vizinha.
+      const own = (st.regionName || '').split(' – ')[0].trim().toLowerCase();
+      list = list.filter((c) => c.name.toLowerCase() !== own);
       for (const c of list) {
-        const m = L.marker([c.lat, c.lon], { pane: 'outline', keyboard: true, title: `${c.name}: ver o tempo`, riseOnHover: true,
-          icon: L.divIcon({ className: 'wx-city', html: `<i></i><span>${esc(c.name)} · ${Math.round(c.km)} km</span>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(cityLayer);
+        const m = L.marker([c.lat, c.lon], { pane: 'outline', keyboard: true, title: `${c.name} (${Math.round(c.km)} km): ver o tempo`, riseOnHover: true,
+          icon: L.divIcon({ className: 'wx-city', html: `<i></i><span>${esc(c.name)}</span>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(cityLayer);
         m.on('click', () => {
           if (Date.now() - lastClose < 400 && openCity === m) return;
           openPoint(m.getLatLng(), c);
           openCity = m;
           m.getElement()?.classList.add('on');
+          declutter();
         });
       }
+      declutter();
     },
     setGrid(grid) {
       st.grid = grid;

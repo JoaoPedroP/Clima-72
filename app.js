@@ -571,7 +571,7 @@ async function selectRegion(lat, lon, name, { quiet } = {}) {
   setPlace(state.region.name);
   let shown = !!quiet;
   if (!quiet) {
-    wmap.setRegion(lat, lon);
+    wmap.setRegion(lat, lon, state.region.name);
     const cached = loadData(lat, lon);
     if (cached) {
       showData(cached.locs, false);

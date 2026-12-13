@@ -84,8 +84,8 @@ export function createWeatherMap(el, { onPick }) {
   map.createPane('outline').style.zIndex = 490;
 
   const circle = L.circle([0, 0], { pane: 'outline', radius: RADIUS_KM * 1000, color: '#ffffff', weight: 1.5, opacity: 0.85, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
-  // Anéis de distância (10, 20, 30 km) com rótulo em km no topo de cada anel, inclusive o de 40 km.
-  const RINGS = [10, 20, 30, RADIUS_KM];
+  // Anéis de distância (5, 10, 15 km) com rótulo em km no topo de cada anel, inclusive o do raio total.
+  const RINGS = [5, 10, 15, RADIUS_KM];
   const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
   const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
     icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km === RADIUS_KM ? `${km} km` : km}</span>`, iconSize: [40, 14], iconAnchor: [-3, 7] }) }).addTo(map));
@@ -196,26 +196,17 @@ export function createWeatherMap(el, { onPick }) {
   map.on('move', () => field.reset());
   if (!reduceMotion) frame();
 
-  // ---------- radar ao vivo ----------
-  let radar = null;
-  fetch('https://api.rainviewer.com/public/weather-maps.json').then((r) => r.json()).then((j) => {
-    const fr = j.radar.past.at(-1);
-    map.createPane('radar').style.zIndex = 355;
-    radar = L.tileLayer(`${j.host}${fr.path}/256/{z}/{x}/{y}/2/1_1.png`, { pane: 'radar', opacity: 0.75, maxNativeZoom: 7, maxZoom: 18, attribution: 'Radar <a href="https://www.rainviewer.com/">RainViewer</a>' });
-  }).catch(() => {});
-
   // ---------- controles sobre o mapa ----------
   const ui = L.DomUtil.create('div', 'wx-ui', map.getContainer());
   ui.innerHTML = `
     <div class="wx-tools" role="group" aria-label="Ajustes do mapa">
-      <button type="button" class="wx-tool wx-center-btn" aria-label="Centralizar no raio de 40 km" title="Centralizar">${ICON_CENTER}</button>
+      <button type="button" class="wx-tool wx-center-btn" aria-label="Centralizar no raio de ${RADIUS_KM} km" title="Centralizar">${ICON_CENTER}</button>
       <button type="button" class="wx-tool wx-full-btn" aria-label="Abrir mapa em tela cheia" title="Tela cheia">${ICON_FULL}</button>
     </div>
     <div class="wx-layers">
       <button type="button" class="wx-layer-btn" aria-expanded="false" aria-haspopup="true">${ICON_LAYERS}<span>${LAYERS[st.layer].label}</span></button>
       <div class="wx-menu" hidden>
         ${Object.entries(LAYERS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === st.layer ? 'on' : ''}" aria-pressed="${k === st.layer}">${l.label}</button>`).join('')}
-        <label class="wx-radar"><input type="checkbox"> Radar agora</label>
       </div>
     </div>
     <button type="button" class="wx-exit" hidden>${ICON_EXIT}<span>Sair da tela cheia</span></button>
@@ -270,10 +261,6 @@ export function createWeatherMap(el, { onPick }) {
   exitBtn.addEventListener('click', () => setFull(false));
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && full) setFull(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && full && !document.fullscreenElement) setFull(false); });
-  $q('.wx-radar input').addEventListener('change', (e) => {
-    if (!radar) { e.target.checked = false; return; }
-    if (e.target.checked) radar.addTo(map); else map.removeLayer(radar);
-  });
   slider.addEventListener('input', () => { stop(); setHour(Number(slider.value)); });
   $q('.wx-play').addEventListener('click', () => (st.playing ? stop() : play()));
 
@@ -362,13 +349,20 @@ export function createWeatherMap(el, { onPick }) {
     const ms = [];
     cityLayer.eachLayer((m) => ms.push(m));
     ms.sort((a, b) => (b === openCity) - (a === openCity) || map.distance(a.getLatLng(), map.getCenter()) - map.distance(b.getLatLng(), map.getCenter()));
+    // Os pontos das outras cidades também contam: um nome não pode ficar por cima de um ponto.
+    const dots = ms.map((m) => ({ m, r: m.getElement()?.querySelector('i')?.getBoundingClientRect() })).filter((d) => d.r);
+    const onDot = (m, r) => dots.some((d) => d.m !== m && r.left < d.r.right + 2 && r.right > d.r.left - 2 && r.top < d.r.bottom && r.bottom > d.r.top);
+    // Ponto embaixo dos controles (legenda, botões) fica escondido.
+    const ctrls = ['.wx-bottom', '.wx-layers', '.wx-tools', '.leaflet-control-zoom'].flatMap((q) => [...el.querySelectorAll(q)].map((n) => n.getBoundingClientRect()));
     for (const m of ms) {
       const e = m.getElement();
       if (!e) continue;
+      const dr = e.querySelector('i')?.getBoundingClientRect();
+      e.classList.toggle('hiddendot', !!dr && ctrls.some((c) => dr.left < c.right && dr.right > c.left && dr.top < c.bottom && dr.bottom > c.top));
       e.classList.remove('nolabel');
       const r = e.querySelector('span').getBoundingClientRect();
       const out = r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
-      if (m !== openCity && (out || hit(r))) e.classList.add('nolabel');
+      if (m !== openCity && (out || hit(r) || onDot(m, r))) e.classList.add('nolabel');
       else placed.push(r);
     }
   }

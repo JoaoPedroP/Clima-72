@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://tilecache.rainviewer.com; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070B14">
 <title>Clima 72 — monitoramento regional</title>
-<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 40 km, com céu animado, mapa interativo, radar e alertas.">
+<meta name="description" content="Clima atual e previsão de 72 horas em um raio de 20 km, com céu animado, mapa interativo e alertas.">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="preload" href="vendor/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -96,10 +96,10 @@
 
 <section class="card mapsec">
   <div class="map-info">
-    <h2>Chuva e vento num raio de 40 km</h2>
+    <h2>Chuva e vento num raio de 20 km</h2>
     <p id="mapText" aria-live="polite">&nbsp;</p>
     <ul class="map-key">
-      <li><span class="k-ring" aria-hidden="true"></span>Anéis de 10, 20, 30 e 40 km</li>
+      <li><span class="k-ring" aria-hidden="true"></span>Anéis de 5, 10, 15 e 20 km</li>
       <li><span class="k-city" aria-hidden="true"></span>Cidades vizinhas: toque numa delas para ver o tempo lá</li>
       <li><span class="k-wind" aria-hidden="true"></span>Linhas brancas: vento em movimento</li>
     </ul>
@@ -123,7 +123,7 @@
 </details>
 
 <footer class="foot">
-  <p>Dados reais: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Base © <a href="https://www.esri.com/">Esri</a> · Radar: <a href="https://www.rainviewer.com/">RainViewer</a></p>
+  <p>Dados reais: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Base © <a href="https://www.esri.com/">Esri</a></p>
   <p id="updated"></p>
 </footer>
 

@@ -1,20 +1,19 @@
 # Clima 72
 
-Monitoramento do clima com mapa interativo: condição atual e previsão de 72 horas em um raio de 40 km da região escolhida, com resumo diário às 05:30, atualizações às 11:30, 17:30 e 23:30 e alertas no Telegram.
+Monitoramento do clima com mapa interativo: condição atual e previsão de 72 horas em um raio de 20 km da região escolhida, com resumo diário às 05:30, atualizações às 11:30, 17:30 e 23:30 e alertas no Telegram.
 
 **Custo: zero.** Tudo usa serviços gratuitos e sem chave de API:
 
 | Parte | Serviço gratuito |
 |---|---|
-| Previsão (15 pontos no raio de 40 km) e busca de cidades | Open-Meteo |
+| Previsão (15 pontos no raio de 20 km) e busca de cidades | Open-Meteo |
 | Mapa | Esri Dark Gray (fundo escuro, sem chave) + OpenStreetMap + Leaflet |
-| Radar de chuva ao vivo | RainViewer |
 | Hospedagem do app | GitHub Pages |
 | Resumo 05:30, atualizações de 6 em 6 h e alertas | GitHub Actions + bot do Telegram |
 
 ## O que o app mostra
 - Clima atual no centro da região (temperatura, sensação, umidade, vento, rajadas, nuvens).
-- Mapa meteorológico em tela larga, fundo escuro: cores contínuas sobre ~220 × 220 km (grade de 121 pontos) para temperatura, chuva, vento, rajadas e nuvens; partículas de vento animadas; linha do tempo de 72 h com animação (▶); valor ao passar o mouse e detalhe ao clicar; radar ao vivo; raio de 40 km destacado.
+- Mapa meteorológico em tela larga, fundo escuro: cores contínuas sobre ~120 × 120 km (grade de 121 pontos) para temperatura, chuva, vento, rajadas e nuvens; partículas de vento animadas; linha do tempo de 72 h com animação (▶); valor ao passar o mouse e detalhe ao clicar; raio de 20 km destacado.
 - Alertas para 72 h em toda a região: tempestade, granizo, chuva forte (≥10 mm/h) e muito forte (≥25 mm/h), rajadas (≥60 km/h) e vendaval (≥80 km/h), calor (≥35 °C), frio (≤5 °C), umidade baixa (≤20%).
 - Gráfico de 72 h, resumo de 3 dias e tabela por ponto.
 - Clique no mapa, arraste o marcador, busque uma cidade ou use sua localização para trocar a região.

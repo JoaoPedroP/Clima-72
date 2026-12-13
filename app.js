@@ -412,7 +412,7 @@ let municipios = null;
 function nearest(list, lat, lon) {
   return list
     .map((c) => ({ ...c, km: kmBetween(lat, lon, c.lat, c.lon) }))
-    .filter((c) => c.km > 2 && c.km <= 60)
+    .filter((c) => c.km > 2 && c.km <= RADIUS_KM * 1.5)
     .sort((a, b) => a.km - b.km)
     .slice(0, 12);
 }
@@ -424,9 +424,9 @@ async function localCities(lat, lon) {
 }
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function osmCities(lat, lon) {
-  const key = `clima72.cities3.${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `clima72.cities4.${lat.toFixed(2)},${lon.toFixed(2)}`;
   try { const c = JSON.parse(localStorage.getItem(key)); if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 30 * 864e5) return c.list; } catch {}
-  const q = `[out:json][timeout:25];node["place"~"^(city|town)$"](around:60000,${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
+  const q = `[out:json][timeout:25];node["place"~"^(city|town)$"](around:${RADIUS_KM * 1500},${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
   let j = null, lastErr = null;
   for (const host of OVERPASS) {
     try {
@@ -469,7 +469,7 @@ async function reverseName(lat, lon) {
 }
 
 // ---------- cache no navegador: mostra a última previsão na hora e atualiza em seguida ----------
-const DATA_KEY = 'clima72.data', GRID_KEY = 'clima72.grid', MAX_AGE = 6 * 3600e3;
+const DATA_KEY = 'clima72.data20', GRID_KEY = 'clima72.grid20', MAX_AGE = 6 * 3600e3;
 const near = (c, lat, lon) => c && Math.abs(c.lat - lat) < 1e-3 && Math.abs(c.lon - lon) < 1e-3 && Date.now() - c.at < MAX_AGE;
 function loadData(lat, lon) {
   try {

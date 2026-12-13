@@ -67,20 +67,47 @@ export function createWeatherMap(el, { onPick }) {
   const map = L.map(el, { zoomSnap: 0.25, minZoom: 6, zoomControl: false, attributionControl: true }).setView([-6.17, -47.36], 8);
   L.control.zoom({ position: 'topleft' }).addTo(map);
   map.attributionControl.setPrefix(false);
-  // Fundo escuro gratuito e sem chave (Esri Dark Gray). Se falhar, usa OpenStreetMap escurecido.
+  // Dois fundos gratuitos e sem chave (Esri): mapa escuro e satélite. Se o Esri falhar, usa OpenStreetMap escurecido.
   map.createPane('labels').style.zIndex = 480;
   map.getPane('labels').style.pointerEvents = 'none';
-  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
-  const esriAttr = '© <a href="https://www.esri.com/">Esri</a>, HERE, Garmin · © <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://leafletjs.com">Leaflet</a>';
-  const base = L.tileLayer(`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, attribution: esriAttr }).addTo(map);
-  const labels = L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, minZoom: 10, pane: 'labels' }).addTo(map);
+  const ARC = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+  const tail = ' · <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://leafletjs.com">Leaflet</a>';
+  const tile = (path, o = {}) => L.tileLayer(`${ARC}/${path}/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 18, maxNativeZoom: 16, ...o });
+  const BASES = {
+    mapa: {
+      label: 'Mapa',
+      layers: [
+        tile('Canvas/World_Dark_Gray_Base', { attribution: '© <a href="https://www.esri.com/">Esri</a>, HERE, Garmin · © <a href="https://www.openstreetmap.org/copyright">OSM</a>' + tail }),
+        tile('Canvas/World_Dark_Gray_Reference', { pane: 'labels', minZoom: 8 }),
+      ],
+    },
+    satelite: {
+      label: 'Satélite',
+      layers: [
+        tile('World_Imagery', { maxNativeZoom: 17, attribution: '© <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics' + tail }),
+        tile('Reference/World_Boundaries_and_Places', { pane: 'labels', minZoom: 8 }),
+      ],
+    },
+  };
+  let baseKey = 'mapa';
+  try { if (BASES[localStorage.getItem('clima72.base')]) baseKey = localStorage.getItem('clima72.base'); } catch {}
+  BASES[baseKey].layers.forEach((l) => l.addTo(map));
   let fails = 0, ok = 0;
-  base.on('tileload', () => { ok++; });
-  base.on('tileerror', () => {
-    if (++fails < 4 || ok > 0) return;
-    map.removeLayer(base); map.removeLayer(labels);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, className: 'osm-dark', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>' }).addTo(map);
-  });
+  for (const b of Object.values(BASES)) {
+    b.layers[0].on('tileload', () => { ok++; });
+    b.layers[0].on('tileerror', () => {
+      if (++fails < 4 || ok > 0) return;
+      Object.values(BASES).forEach((x) => x.layers.forEach((l) => map.removeLayer(l)));
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, className: 'osm-dark', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Dados <a href="https://open-meteo.com/">Open-Meteo</a>' }).addTo(map);
+    });
+  }
+  function setBase(k) {
+    if (!BASES[k] || k === baseKey) return;
+    BASES[baseKey].layers.forEach((l) => map.removeLayer(l));
+    baseKey = k;
+    BASES[k].layers.forEach((l) => l.addTo(map));
+    try { localStorage.setItem('clima72.base', k); } catch {}
+  }
   map.createPane('outline').style.zIndex = 490;
 
   const circle = L.circle([0, 0], { pane: 'outline', radius: RADIUS_KM * 1000, color: '#ffffff', weight: 1.5, opacity: 0.85, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
@@ -89,7 +116,6 @@ export function createWeatherMap(el, { onPick }) {
   const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
   const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
     icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km === RADIUS_KM ? `${km} km` : km}</span>`, iconSize: [40, 14], iconAnchor: [-3, 7] }) }).addTo(map));
-  const cityLayer = L.layerGroup().addTo(map);
   const centerMarker = L.marker([0, 0], {
     draggable: true, keyboard: true, title: 'Centro da região (arraste para mudar)',
     icon: L.divIcon({ className: '', html: '<div class="wx-center"></div>', iconSize: [16, 16] }),
@@ -207,6 +233,9 @@ export function createWeatherMap(el, { onPick }) {
       <button type="button" class="wx-layer-btn" aria-expanded="false" aria-haspopup="true">${ICON_LAYERS}<span>${LAYERS[st.layer].label}</span></button>
       <div class="wx-menu" hidden>
         ${Object.entries(LAYERS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === st.layer ? 'on' : ''}" aria-pressed="${k === st.layer}">${l.label}</button>`).join('')}
+        <div class="wx-base" role="group" aria-label="Fundo do mapa">
+          ${Object.entries(BASES).map(([k, b]) => `<button type="button" data-b="${k}" aria-pressed="${k === baseKey}">${b.label}</button>`).join('')}
+        </div>
       </div>
     </div>
     <button type="button" class="wx-exit" hidden>${ICON_EXIT}<span>Sair da tela cheia</span></button>
@@ -238,6 +267,13 @@ export function createWeatherMap(el, { onPick }) {
     layerBtn.querySelector('span').textContent = LAYERS[st.layer].label;
     openMenu(false);
     redraw();
+  }));
+
+  // Fundo: mapa escuro ou satélite (a escolha fica guardada no aparelho).
+  menu.querySelectorAll('button[data-b]').forEach((b) => b.addEventListener('click', () => {
+    setBase(b.dataset.b);
+    menu.querySelectorAll('button[data-b]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    openMenu(false);
   }));
 
   // Centralizar e tela cheia (usa a tela cheia do navegador quando existe; no iPhone, ocupa a janela inteira).
@@ -337,40 +373,9 @@ export function createWeatherMap(el, { onPick }) {
   // Toque no mapa com um cartão aberto só fecha o cartão (não abre outro por engano).
   let lastClose = 0;
   map.on('popupclose', () => { lastClose = Date.now(); });
-  // Mostra só os nomes que cabem sem encostar em outro (os mais perto do centro têm prioridade);
-  // as demais cidades ficam só com o ponto, e o nome aparece ao tocar.
-  function declutter() {
-    const placed = [];
-    const hit = (r) => placed.some((p) => r.left < p.right + 6 && r.right > p.left - 6 && r.top < p.bottom + 3 && r.bottom > p.top - 3);
-    const box = el.getBoundingClientRect();
-    for (const sel of ['.wx-ring-label span', '.wx-center', '.wx-layers', '.wx-tools', '.leaflet-control-zoom', '.wx-bottom', '.leaflet-control-attribution']) {
-      el.querySelectorAll(sel).forEach((n) => placed.push(n.getBoundingClientRect()));
-    }
-    const ms = [];
-    cityLayer.eachLayer((m) => ms.push(m));
-    ms.sort((a, b) => (b === openCity) - (a === openCity) || map.distance(a.getLatLng(), map.getCenter()) - map.distance(b.getLatLng(), map.getCenter()));
-    // Os pontos das outras cidades também contam: um nome não pode ficar por cima de um ponto.
-    const dots = ms.map((m) => ({ m, r: m.getElement()?.querySelector('i')?.getBoundingClientRect() })).filter((d) => d.r);
-    const onDot = (m, r) => dots.some((d) => d.m !== m && r.left < d.r.right + 2 && r.right > d.r.left - 2 && r.top < d.r.bottom && r.bottom > d.r.top);
-    // Ponto embaixo dos controles (legenda, botões) fica escondido.
-    const ctrls = ['.wx-bottom', '.wx-layers', '.wx-tools', '.leaflet-control-zoom'].flatMap((q) => [...el.querySelectorAll(q)].map((n) => n.getBoundingClientRect()));
-    for (const m of ms) {
-      const e = m.getElement();
-      if (!e) continue;
-      const dr = e.querySelector('i')?.getBoundingClientRect();
-      e.classList.toggle('hiddendot', !!dr && ctrls.some((c) => dr.left < c.right && dr.right > c.left && dr.top < c.bottom && dr.bottom > c.top));
-      e.classList.remove('nolabel');
-      const r = e.querySelector('span').getBoundingClientRect();
-      const out = r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
-      if (m !== openCity && (out || hit(r) || onDot(m, r))) e.classList.add('nolabel');
-      else placed.push(r);
-    }
-  }
-  map.on('zoomend moveend resize', () => requestAnimationFrame(declutter));
 
-  // Cartão com o tempo de um ponto (clique no mapa) ou de uma cidade vizinha (toque no nome).
-  let openCity = null;
-  function openPoint(latlng, city) {
+  // Cartão com o tempo de um ponto (toque no mapa).
+  function openPoint(latlng) {
     if (!st.grid) return;
     map.closeTooltip(tip);
     const { lat, lng } = latlng;
@@ -380,23 +385,20 @@ export function createWeatherMap(el, { onPick }) {
     div.className = 'wx-pop';
     const n1 = (x) => x.toFixed(1).replace('.', ',');
     const when = esc(fmtTime(st.grid.times[Math.floor(st.hour)]));
-    div.innerHTML = (city ? `<div class="wx-pop-city">${esc(city.name)}<span>${Math.round(city.km)} km do centro · ${when}</span></div>` : '')
-      + (v ? `<div class="wx-pop-h"><b>${Math.round(v.temp)}°</b>${city ? '' : `<span>${when}</span>`}</div>
+    div.innerHTML = (v ? `<div class="wx-pop-h"><b>${Math.round(v.temp)}°</b><span>${when}</span></div>
       <dl>
         <div><dt>Chuva</dt><dd>${n1(v.precip)} mm/h</dd></div>
         <div><dt>Nuvens</dt><dd>${Math.round(v.clouds)}%</dd></div>
         <div><dt>Vento</dt><dd>${Math.round(v.wind)} km/h ${DIRS[Math.round(v.dir / 45) % 8]}</dd></div>
         <div><dt>Rajadas</dt><dd>${Math.round(v.gust)} km/h</dd></div>
       </dl>` : '<div>Fora da área com previsão.</div>')
-      + (city ? '<button type="button">Ver previsão completa</button>' : inside ? '' : '<button type="button">Monitorar este local</button>');
+      + (inside ? '' : '<button type="button">Monitorar este local</button>');
     div.querySelector('button')?.addEventListener('click', () => {
       map.closePopup();
-      if (city) onPick(city.lat, city.lon, city.uf ? `${city.name} – ${city.uf}` : city.name);
-      else onPick(lat, lng);
+      onPick(lat, lng);
     });
-    L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', offset: city ? [0, -4] : [0, 7], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(latlng).setContent(div).openOn(map);
+    L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', offset: [0, 7], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(latlng).setContent(div).openOn(map);
   }
-  map.on('popupclose', () => { openCity?.getElement()?.classList.remove('on'); openCity = null; declutter(); });
   map.on('click', (e) => {
     if (!st.grid || onOverlay(e) || Date.now() - lastClose < 400) return;
     openPoint(e.latlng);
@@ -410,32 +412,12 @@ export function createWeatherMap(el, { onPick }) {
       circle.setLatLng([lat, lon]); centerMarker.setLatLng([lat, lon]);
       rings.forEach((r) => r.setLatLng([lat, lon]));
       ringLabels.forEach((m, i) => m.setLatLng([lat, lon + RINGS[i] / (111.32 * Math.cos((lat * Math.PI) / 180))]));
-      cityLayer.clearLayers();
       map.fitBounds(circle.getBounds(), { padding: [30, 30] });
     },
     // Hora escolhida na linha do tempo principal (0 = agora).
     setHour(h) {
       if (st.playing) stop();
       setHour(Math.max(0, Math.min(71, h)));
-    },
-    // Cidades vizinhas: [{ name, lat, lon, km }]
-    setCities(list) {
-      cityLayer.clearLayers();
-      // A própria cidade escolhida não entra como vizinha.
-      const own = (st.regionName || '').split(' – ')[0].trim().toLowerCase();
-      list = list.filter((c) => c.name.toLowerCase() !== own);
-      for (const c of list) {
-        const m = L.marker([c.lat, c.lon], { pane: 'outline', keyboard: true, title: `${c.name} (${Math.round(c.km)} km): ver o tempo`, riseOnHover: true,
-          icon: L.divIcon({ className: 'wx-city', html: `<i></i><span>${esc(c.name)}</span>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(cityLayer);
-        m.on('click', () => {
-          if (Date.now() - lastClose < 400 && openCity === m) return;
-          openPoint(m.getLatLng(), c);
-          openCity = m;
-          m.getElement()?.classList.add('on');
-          declutter();
-        });
-      }
-      declutter();
     },
     setGrid(grid) {
       st.grid = grid;

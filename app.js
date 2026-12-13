@@ -1,6 +1,6 @@
 import {
   RADIUS_KM, fetchRegion, windowHours, describeCode, dailySummary, computeAlerts,
-  fmtTime, fmtDate, regionStats, fetchGrid, reanchor, getJson,
+  fmtTime, fmtDate, regionStats, fetchGrid, reanchor,
 } from './lib/weather.js?v=dev';
 import { createWeatherMap } from './map.js?v=dev';
 import { runScene } from './scene.js?v=dev';
@@ -400,60 +400,9 @@ $('copyVars').addEventListener('click', async () => {
 // ---------- mapa ----------
 const wmap = createWeatherMap($('map'), { onPick: (lat, lon, name) => selectRegion(lat, lon, name) });
 
-// Cidades vizinhas pelo OpenStreetMap (Overpass, gratuito), guardadas por 30 dias no navegador.
-const kmBetween = (a, b, c, d) => {
-  const r = Math.PI / 180;
-  const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(x));
-};
-// Cidades vizinhas: no Brasil vêm da lista de municípios guardada no próprio site (rápida e sem serviço externo);
-// fora do Brasil, do OpenStreetMap (Overpass, gratuito), com servidor reserva.
-let municipios = null;
-function nearest(list, lat, lon) {
-  return list
-    .map((c) => ({ ...c, km: kmBetween(lat, lon, c.lat, c.lon) }))
-    .filter((c) => c.km > 2 && c.km <= RADIUS_KM * 1.5)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, 12);
-}
-async function localCities(lat, lon) {
-  if (lat > 6 || lat < -34.5 || lon < -74.5 || lon > -28.5) return [];
-  municipios ||= fetch('data/municipios.json?v=dev').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`municípios ${r.status}`))));
-  const rows = await municipios.catch((e) => { municipios = null; throw e; });
-  return nearest(rows.map(([name, la, lo, uf]) => ({ name, uf, lat: la, lon: lo })), lat, lon);
-}
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-async function osmCities(lat, lon) {
-  const key = `clima72.cities4.${lat.toFixed(2)},${lon.toFixed(2)}`;
-  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.at < 30 * 864e5) return c.list; } catch {}
-  const q = `[out:json][timeout:25];node["place"~"^(city|town)$"](around:${RADIUS_KM * 1500},${lat.toFixed(4)},${lon.toFixed(4)});out 200;`;
-  let j = null, lastErr = null;
-  for (const host of OVERPASS) {
-    try {
-      j = await getJson(`${host}?data=${encodeURIComponent(q)}`, fetch, { timeoutMs: 35000, retries: 0 });
-      if (j?.remark && !j.elements?.length) throw new Error(String(j.remark).slice(0, 80));
-      break;
-    } catch (e) { lastErr = e; j = null; }
-  }
-  if (!j) throw lastErr || new Error('Overpass indisponível');
-  const list = nearest((j.elements || [])
-    .map((e) => ({ name: String(e.tags?.['name:pt'] || e.tags?.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40), lat: Number(e.lat), lon: Number(e.lon) }))
-    .filter((c) => c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon)), lat, lon);
-  if (list.length) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch {} }
-  return list;
-}
-async function fetchCities(lat, lon) {
-  try {
-    const list = await localCities(lat, lon);
-    if (list.length) return list;
-  } catch (e) { console.warn('lista de municípios:', e.message); }
-  return osmCities(lat, lon);
-}
-
-function renderMapText(cities) {
+function renderMapText() {
   const s = regionStats(state.locs);
   let t = `Entre ${Math.round(s.tmin)}° e ${Math.round(s.tmax)}° nas próximas 72 h. ${s.rainMax > 0 ? `Maior acumulado de chuva: ${n1(s.rainMax)} mm (${s.rainWhere?.label || 'centro'}).` : 'Sem chuva prevista no raio.'} Rajada máxima: ${Math.round(s.gustMax)} km/h.`;
-  if (cities?.length) t += ` Vizinhas: ${cities.slice(0, 6).map((c) => `${c.name} (${Math.round(c.km)} km)`).join(', ')}.`;
   $('mapText').textContent = t;
 }
 
@@ -501,14 +450,14 @@ function showData(locs, keepIdx) {
   state.locs = locs;
   state.w = windowHours(locs[0]);
   targets.length = 0;
-  renderHours(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
+  renderHours(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText();
   setIdx(keepIdx ? state.idx : 0);
   $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
 }
 function setPlace(n) { $('regionName').textContent = n; $('miniPlace').textContent = n; }
 function status(text) { $('status').hidden = !text; $('status').textContent = text || ''; }
 
-let reqId = 0, cities = null;
+let reqId = 0;
 async function selectRegion(lat, lon, name, { quiet } = {}) {
   const id = ++reqId;
   state.region = { lat, lon, name: name || `${lat.toFixed(3)}, ${lon.toFixed(3)}` };
@@ -528,8 +477,6 @@ async function selectRegion(lat, lon, name, { quiet } = {}) {
     }
     const g = loadGrid(lat, lon);
     if (g) { wmap.setGrid(g); wmap.setHour(state.idx); }
-    cities = null;
-    fetchCities(lat, lon).then((c) => { if (id !== reqId) return; cities = c; wmap.setCities(c); if (state.locs.length) renderMapText(c); }).catch((e) => console.warn('cidades vizinhas:', e.message));
   }
   if (!name) reverseName(lat, lon).then((n) => {
     if (n && id === reqId) { state.region.name = n; setPlace(n); save(); renderTelegram(); }

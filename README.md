@@ -13,7 +13,7 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 
 ## O que o app mostra
 - Clima atual no centro da região (temperatura, sensação, umidade, vento, rajadas, nuvens).
-- Mapa meteorológico em tela larga, fundo escuro: cores contínuas sobre ~120 × 120 km (grade de 121 pontos) para temperatura, chuva, vento, rajadas e nuvens; partículas de vento animadas; linha do tempo de 72 h com animação (▶); valor ao passar o mouse e detalhe ao clicar; raio de 20 km destacado.
+- Mapa meteorológico em tela larga, fundo escuro: cores contínuas sobre ~120 × 120 km (grade de 121 pontos) para temperatura, chuva, vento, rajadas e nuvens; partículas de vento animadas; linha do tempo de 72 h com animação (▶); valor ao passar o mouse e detalhe ao clicar; fundo em mapa escuro ou satélite; raio de 20 km destacado.
 - Alertas para 72 h em toda a região: tempestade, granizo, chuva forte (≥10 mm/h) e muito forte (≥25 mm/h), rajadas (≥60 km/h) e vendaval (≥80 km/h), calor (≥35 °C), frio (≤5 °C), umidade baixa (≤20%).
 - Gráfico de 72 h, resumo de 3 dias e tabela por ponto.
 - Clique no mapa, arraste o marcador, busque uma cidade ou use sua localização para trocar a região.

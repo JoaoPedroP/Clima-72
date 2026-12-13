@@ -38,7 +38,8 @@ async function waitUntil(hhmm, tz) {
   const [h, m] = hhmm.split(':').map(Number);
   const target = h * 60 + m;
   const diff = target - minutesNow(tz);
-  if (diff > 0 && diff <= 60) {
+  // Até 3 h de espera: os disparos agendados começam por volta das 03:40 (horário local).
+  if (diff > 0 && diff <= 180) {
     console.log(`Aguardando ${diff} min até ${hhmm} (${tz})...`);
     await new Promise((r) => setTimeout(r, diff * 60_000));
   }

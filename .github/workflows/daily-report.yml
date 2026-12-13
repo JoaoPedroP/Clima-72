@@ -2,10 +2,20 @@ name: Resumo diário (Telegram)
 
 on:
   schedule:
-    # 08:00 UTC = 05:00 em Brasília. O script espera até SEND_AT (05:30),
-    # absorvendo os atrasos comuns do agendador do GitHub.
-    - cron: '0 8 * * *'
+    # O agendador do GitHub atrasa ou descarta disparos (pior na hora cheia). Por isso há
+    # vários horários fora da hora cheia (UTC; 06:41 UTC = 03:41 em Brasília). O primeiro
+    # que rodar espera até SEND_AT (05:30) e envia; os demais veem que já foi e não repetem.
+    - cron: '41 6 * * *'
+    - cron: '13 7 * * *'
+    - cron: '47 7 * * *'
+    - cron: '9 8 * * *'
+    - cron: '52 8 * * *'
   workflow_dispatch: {}
+
+# Um por vez: quem vier depois espera o anterior terminar e então confere se já houve envio.
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
 
 # Permissão mínima: leitura do código + reativar este agendamento (ver último passo).
 permissions:
@@ -15,7 +25,7 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -23,7 +33,19 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Conferir se o resumo de hoje já foi enviado
+        id: dedupe
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since="$(date -u +%Y-%m-%d)T06:00:00Z"
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/daily-report.yml/runs?event=schedule&status=success&created=%3E%3D$since&per_page=20" \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          echo "envios agendados com sucesso hoje: $n"
+          if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já enviado hoje; nada a fazer."; fi
       - run: node scripts/report.mjs
+        if: steps.dedupe.outputs.skip != '1'
         env:
           MODE: daily
           SEND_AT: '05:30'

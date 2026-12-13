@@ -1,7 +1,8 @@
-// Envia o resumo diário (MODE=daily) ou alertas de curto prazo (MODE=alert) para o Telegram.
+// Envia o resumo diário (MODE=daily), a atualização de 6 em 6 h (MODE=update)
+// ou alertas de curto prazo (MODE=alert) para o Telegram.
 // Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, APP_URL,
 //            SEND_AT (ex. 05:30), TZ_NAME (ex. America/Sao_Paulo), ALERT_HOURS (padrão 3), DRY_RUN=1
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import dns from 'node:dns';
 import net from 'node:net';
 
@@ -9,7 +10,7 @@ import net from 'node:net';
 // (erro "fetch failed / ETIMEDOUT"). Forçamos IPv4 e damos mais tempo à conexão.
 dns.setDefaultResultOrder('ipv4first');
 net.setDefaultAutoSelectFamily(false);
-import { fetchRegion, telegramReport, telegramAlert, computeAlerts } from '../lib/weather.js';
+import { fetchRegion, telegramReport, telegramAlert, telegramUpdate, forecastSnapshot, computeAlerts } from '../lib/weather.js';
 
 // Região padrão em config/region.json; variáveis do repositório (vars.*) têm prioridade.
 let fileCfg = {};
@@ -87,7 +88,7 @@ async function fetchWithRetry(tries = 3) {
   }
 }
 
-if (MODE === 'daily' && env.SEND_AT && env.GITHUB_EVENT_NAME === 'schedule') {
+if ((MODE === 'daily' || MODE === 'update') && env.SEND_AT && env.GITHUB_EVENT_NAME === 'schedule') {
   await waitUntil(env.SEND_AT, env.TZ_NAME || 'America/Sao_Paulo');
 }
 
@@ -104,5 +105,18 @@ if (MODE === 'alert') {
   if (!severe.length) { console.log(`Nenhum alerta severo nas próximas ${hours} h.`); process.exit(0); }
   await send(telegramAlert(name, severe, env.APP_URL));
 } else {
-  await send(telegramReport(name, locs, env.APP_URL));
+  // Retrato da previsão enviada, guardado no cache do Actions para dizer "o que mudou" depois.
+  const STATE = new URL('../.state/last.json', import.meta.url);
+  let prev = null;
+  try {
+    prev = JSON.parse(readFileSync(STATE, 'utf8'));
+    // Retrato velho demais (mais de 14 h) não serve para comparar.
+    if (!prev.sentAt || Date.now() - prev.sentAt > 14 * 3600e3) prev = null;
+  } catch {}
+  if (MODE === 'update') await send(telegramUpdate(name, locs, env.APP_URL, { slot: env.SEND_AT, prev }));
+  else await send(telegramReport(name, locs, env.APP_URL));
+  if (env.DRY_RUN !== '1') {
+    mkdirSync(new URL('../.state/', import.meta.url), { recursive: true });
+    writeFileSync(STATE, JSON.stringify({ ...forecastSnapshot(locs), sentAt: Date.now() }));
+  }
 }

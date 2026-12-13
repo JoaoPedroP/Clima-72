@@ -89,3 +89,27 @@ test('getJson tenta de novo após falha de rede e não repete erro 400', async (
   await assert.rejects(getJson('x', bad), /400/);
   assert.equal(m, 1);
 });
+
+test('atualização de 6 h: próximas horas, depois e o que mudou', async () => {
+  const { telegramUpdate, forecastSnapshot, forecastChanges } = await import('../lib/weather.js');
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const first = telegramUpdate('São Paulo – SP', locs, 'https://x/', { slot: '11:30' });
+  assert.match(first, /Atualização 11:30 · São Paulo<\/b>/);
+  assert.match(first, /Próximas 6 horas/);
+  assert.ok(!/Mudou desde/.test(first), 'sem retrato anterior não compara');
+  assert.ok(!/undefined|NaN/.test(first));
+
+  // Retrato anterior sem chuva e com máxima 4° menor: a mensagem aponta as mudanças.
+  const snap = forecastSnapshot(locs);
+  assert.equal(snap.hours.length, 24);
+  const prev = { ...snap, hours: snap.hours.map((x) => ({ ...x, wet: 0, temp: x.temp - 4 })), alerts: [{ id: 'calor', title: 'Calor intenso', first: '2026-12-13T14:00' }] };
+  const ch = forecastChanges(prev, snap);
+  assert.ok(ch.some((l) => /Chuva entrou na previsão/.test(l)), ch.join('\n'));
+  assert.ok(ch.some((l) => /Máxima subiu de \d+° para \d+°/.test(l)));
+  assert.ok(ch.some((l) => /Alerta cancelado: Calor intenso/.test(l)));
+  assert.deepEqual(forecastChanges(snap, snap), []);
+  const msg = telegramUpdate('São Paulo – SP', locs, 'https://x/', { slot: '11:30', prev });
+  assert.match(msg, /Mudou desde a última mensagem/);
+  assert.ok(msg.split('\n').length <= 24);
+  console.log('\n' + msg);
+});

@@ -1,6 +1,6 @@
 # Clima 72
 
-Monitoramento do clima com mapa interativo: condição atual e previsão de 72 horas em um raio de 40 km da região escolhida, com resumo diário às 05:30 e alertas no Telegram.
+Monitoramento do clima com mapa interativo: condição atual e previsão de 72 horas em um raio de 40 km da região escolhida, com resumo diário às 05:30, atualizações às 11:30, 17:30 e 23:30 e alertas no Telegram.
 
 **Custo: zero.** Tudo usa serviços gratuitos e sem chave de API:
 
@@ -10,7 +10,7 @@ Monitoramento do clima com mapa interativo: condição atual e previsão de 72 h
 | Mapa | Esri Dark Gray (fundo escuro, sem chave) + OpenStreetMap + Leaflet |
 | Radar de chuva ao vivo | RainViewer |
 | Hospedagem do app | GitHub Pages |
-| Resumo 05:30 e alertas | GitHub Actions + bot do Telegram |
+| Resumo 05:30, atualizações de 6 em 6 h e alertas | GitHub Actions + bot do Telegram |
 
 ## O que o app mostra
 - Clima atual no centro da região (temperatura, sensação, umidade, vento, rajadas, nuvens).
@@ -38,6 +38,7 @@ A região do Telegram fica em `config/region.json` (edite pelo próprio GitHub p
 - **Telegram:** `TELEGRAM_CHAT_ID` aceita vários destinos separados por vírgula, por exemplo `123456789,-1001234567890`. Cada pessoa precisa abrir o bot e tocar em **Iniciar** uma vez (o Telegram não deixa bots escreverem primeiro). Alternativa sem nenhum passo para quem recebe: um **canal** do Telegram com o bot como administrador; quem entrar pelo link do canal recebe tudo.
 
 ## Agendamentos
+- **Atualizações de 6 em 6 h:** às 11:30, 17:30 e 23:30 chega uma mensagem curta: agora, próximas 6 horas, noite ou amanhã, alertas das próximas 24 h e o que mudou desde a mensagem anterior. A previsão enviada fica guardada no cache do GitHub Actions (gratuito) para essa comparação. Para testar: Actions → "Atualizações 6 em 6 h (Telegram)" → *Run workflow*. Para tirar um horário, apague-o das linhas `cron` em `.github/workflows/updates.yml`.
 - **Resumo diário:** dispara às 05:00 (Brasília) e espera até 05:30 exatas para enviar. O agendador do GitHub costuma atrasar alguns minutos, e essa folga de 30 min absorve o atraso.
 - **Alertas severos:** a cada 3 horas verifica as 3 horas seguintes e só manda mensagem se houver risco laranja/vermelho.
 

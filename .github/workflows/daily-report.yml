@@ -45,6 +45,7 @@ jobs:
           echo "envios agendados com sucesso hoje: $n"
           if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já enviado hoje; nada a fazer."; fi
       - run: node scripts/report.mjs
+        id: send
         if: steps.dedupe.outputs.skip != '1'
         env:
           MODE: daily
@@ -56,6 +57,13 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # Guarda a previsão enviada para a atualização das 11:30 dizer o que mudou.
+      - name: Guardar a previsão enviada
+        if: steps.send.outcome == 'success' && hashFiles('.state/last.json') != ''
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .state
+          key: forecast-${{ github.run_id }}
       # O GitHub desliga agendamentos de repositórios públicos após 60 dias sem commits.
       # Reativar o próprio workflow todo dia zera esse prazo (sem criar commits).
       - name: Manter agendamentos ativos
@@ -63,6 +71,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for wf in daily-report.yml severe-alerts.yml; do
+          for wf in daily-report.yml updates.yml severe-alerts.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" && echo "ok: $wf"
           done

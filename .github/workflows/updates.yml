@@ -1,0 +1,74 @@
+name: Atualizações 6 em 6 h (Telegram)
+
+on:
+  schedule:
+    # Envios às 11:30, 17:30 e 23:30 (Brasília) = 14:30, 20:30 e 02:30 UTC.
+    # Como no resumo diário, vários disparos fora da hora cheia: o primeiro que rodar
+    # espera até o horário e envia; os demais veem que já foi e não repetem.
+    - cron: '41 12,18,0 * * *'
+    - cron: '13 13,19,1 * * *'
+    - cron: '47 13,19,1 * * *'
+    - cron: '9 14,20,2 * * *'
+    - cron: '52 14,20,2 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: updates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # ler execuções anteriores e gravar o cache da previsão
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Escolher o horário e conferir se já foi enviado
+        id: slot
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$((10#$(date -u +%H)))
+          if   [ $h -ge 12 ] && [ $h -le 17 ]; then at=11:30; since="$(date -u +%Y-%m-%d)T12:00:00Z"
+          elif [ $h -ge 18 ];                 then at=17:30; since="$(date -u +%Y-%m-%d)T18:00:00Z"
+          elif [ $h -le 5 ];                  then at=23:30; since="$(date -u +%Y-%m-%d)T00:00:00Z"
+          else echo "Fora da janela das atualizações."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "send_at=$at" >> "$GITHUB_OUTPUT"
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/updates.yml/runs?event=schedule&status=success&created=%3E%3D$since&per_page=20" \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          echo "atualização das $at: $n envio(s) anteriores"
+          if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já enviada; nada a fazer."; fi
+      - name: Recuperar a previsão da última mensagem
+        if: steps.slot.outputs.skip != '1'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .state
+          key: forecast-${{ github.run_id }}
+          restore-keys: forecast-
+      - run: node scripts/report.mjs
+        if: steps.slot.outputs.skip != '1'
+        env:
+          MODE: update
+          SEND_AT: ${{ steps.slot.outputs.send_at }}
+          TZ_NAME: ${{ vars.TZ_NAME }}
+          LAT: ${{ vars.LAT }}
+          LON: ${{ vars.LON }}
+          REGION_NAME: ${{ vars.REGION_NAME }}
+          APP_URL: ${{ vars.APP_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Guardar a previsão enviada
+        if: steps.slot.outputs.skip != '1' && hashFiles('.state/last.json') != ''
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .state
+          key: forecast-${{ github.run_id }}

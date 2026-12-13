@@ -14,7 +14,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DIRS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 const WEEKDAY = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-const state = { region: null, locs: [], w: [], idx: 0, playing: 0, preset: null, chart: null };
+const state = { region: null, locs: [], w: [], idx: 0, chart: null };
 
 // ---------- ícones (fundo escuro) ----------
 const ICON = {
@@ -31,8 +31,6 @@ ICON.moon = '<path d="M38 10a22 22 0 1 0 16 33A18 18 0 0 1 38 10z" fill="#DDE5F0
 ICON.partlyNight = '<path d="M30 8a13 13 0 1 0 10 21A11 11 0 0 1 30 8z" fill="#DDE5F0"/><path d="M22 52h24a10 10 0 0 0 0-20 13 13 0 0 0-25 4 8 8 0 0 0 1 16z" fill="#9AA8BC"/>';
 const iconFor = (x) => { const k = describeCode(x.code).kind; return isNight(x) ? (k === 'sun' ? 'moon' : k === 'partly' ? 'partlyNight' : k) : k; };
 const svg = (k) => `<svg viewBox="0 0 64 64" aria-hidden="true">${ICON[k] || ICON.cloud}</svg>`;
-const ICON_PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
-const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
 
 // ---------- leitura de uma hora da previsão ----------
 const dayIndex = (t) => { const [y, m, d] = t.slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
@@ -147,66 +145,13 @@ function renderHero() {
 function setIdx(i, opts = {}) {
   if (!state.w.length) return;
   state.idx = clamp(Math.round(i), 0, state.w.length - 1);
-  if (!opts.keepPlay) stopPlay();
-  if (!opts.keepPreset) { state.preset = null; markPresets(); }
-  $('hour').value = state.idx;
   renderHero();
-  $('hour').setAttribute('aria-valuetext', $('when').textContent);
   markChart();
   markHours();
   renderDetails();
   wmap.setHour(state.idx);
 }
-$('hour').addEventListener('input', (e) => setIdx(Number(e.target.value)));
 $('goNow').addEventListener('click', () => setIdx(0));
-
-function stopPlay() {
-  if (state.playing) clearInterval(state.playing);
-  state.playing = 0;
-  $('play').innerHTML = ICON_PLAY;
-  $('play').setAttribute('aria-label', 'Reproduzir as próximas 72 horas');
-}
-$('play').innerHTML = ICON_PLAY;
-$('play').addEventListener('click', () => {
-  if (state.playing) return stopPlay();
-  if (state.idx >= state.w.length - 1) setIdx(0);
-  $('play').innerHTML = ICON_PAUSE;
-  $('play').setAttribute('aria-label', 'Pausar');
-  state.playing = setInterval(() => {
-    if (state.idx >= state.w.length - 1) return stopPlay();
-    setIdx(state.idx + 1, { keepPlay: true });
-  }, reduced ? 700 : 380);
-});
-
-// Atalhos: pulam para a primeira hora real em que a condição aparece.
-const PRESETS = [
-  ['sol', 'Ensolarado', (x) => !isNight(x) && x.code <= 1, 'sol'],
-  ['nublado', 'Nublado', (x) => !isNight(x) && kindOf(x) === 'cloud', 'tempo nublado'],
-  ['chuva', 'Chuva', (x) => isRain(x), 'chuva'],
-  ['tempestade', 'Tempestade', (x) => x.code >= 95, 'tempestade'],
-  ['noite', 'Noite', (x) => isNight(x), 'noite'],
-];
-function renderPresets() {
-  const box = $('presets');
-  box.querySelectorAll('button').forEach((b) => b.remove());
-  for (const [id, label, test, word] of PRESETS) {
-    let j = state.w.findIndex((x, i) => test(at(i)));
-    // Para "Ensolarado", prefere o meio do dia (sol alto) ao primeiro horário da manhã.
-    if (id === 'sol') { const k = state.w.findIndex((x, i) => test(at(i)) && hourNum(x.time) >= 10 && hourNum(x.time) <= 14); if (k >= 0) j = k; }
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'pill'; b.dataset.id = id; b.textContent = label;
-    b.setAttribute('aria-pressed', 'false');
-    if (j < 0) { b.disabled = true; b.title = `Sem ${word} prevista nas próximas 72 horas`; }
-    else {
-      b.title = `Ir para ${dayWord(state.w[j].time)}, ${hourWord(state.w[j].time)}`;
-      b.addEventListener('click', () => { state.preset = id; markPresets(); setIdx(j, { keepPreset: true }); });
-    }
-    box.append(b);
-  }
-}
-function markPresets() {
-  $('presets').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === state.preset)));
-}
 
 // ---------- gráfico de 72 h ----------
 function renderChart() {
@@ -556,9 +501,8 @@ function showData(locs, keepIdx) {
   state.locs = locs;
   state.w = windowHours(locs[0]);
   targets.length = 0;
-  $('hour').max = state.w.length - 1;
-  renderPresets(); renderHours(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
-  setIdx(keepIdx ? state.idx : 0, { keepPlay: keepIdx });
+  renderHours(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
+  setIdx(keepIdx ? state.idx : 0);
   $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
 }
 function setPlace(n) { $('regionName').textContent = n; $('miniPlace').textContent = n; }

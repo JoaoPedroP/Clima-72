@@ -281,7 +281,7 @@ export function createWeatherMap(el, { onPick }) {
     $q('.wx-play').innerHTML = ICON_PAUSE;
     let last = performance.now();
     const step = (t) => {
-      const dt = (t - last) / 1000; last = t;
+      const dt = Math.max(0, t - last) / 1000; last = t; // o 1º quadro pode vir com horário anterior
       setHour((st.hour + dt * 1.6) % ((st.grid?.times.length || 72) - 1));      // ~1,6 h de previsão por segundo
       st.playing = requestAnimationFrame(step);
     };
@@ -291,7 +291,7 @@ export function createWeatherMap(el, { onPick }) {
 
   let lastWindHour = -1;
   function setHour(h) {
-    if (st.grid) h = Math.min(h, st.grid.times.length - 1);
+    if (st.grid) h = Math.max(0, Math.min(h, st.grid.times.length - 1));
     st.hour = h;
     slider.value = Math.floor(h);
     if (!st.grid) return;

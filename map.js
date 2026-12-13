@@ -335,7 +335,8 @@ export function createWeatherMap(el, { onPick }) {
   let pointer = 'mouse';
   el.addEventListener('pointerdown', (e) => { pointer = e.pointerType; }, true);
   el.addEventListener('pointermove', (e) => { pointer = e.pointerType; }, true);
-  const onOverlay = (e) => e.originalEvent?.target?.closest?.('.leaflet-popup, .wx-ui');
+  // Toque em controle: inclui o caso do ícone trocado durante o clique (alvo já fora da página).
+  const onOverlay = (e) => { const t = e.originalEvent?.target; return !!t && (!t.isConnected || !!t.closest?.('.leaflet-popup, .wx-ui')); };
   map.on('mousemove', (e) => {
     if (!st.grid || pointer !== 'mouse' || onOverlay(e)) { map.closeTooltip(tip); return; }
     const v = valuesAt(e.latlng.lat, e.latlng.lng);

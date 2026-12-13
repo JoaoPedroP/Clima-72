@@ -106,6 +106,7 @@ export function createWeatherMap(el, { onPick }) {
     BASES[baseKey].layers.forEach((l) => map.removeLayer(l));
     baseKey = k;
     BASES[k].layers.forEach((l) => l.addTo(map));
+    styleRings();
     try { localStorage.setItem('clima72.base', k); } catch {}
   }
   map.createPane('outline').style.zIndex = 490;
@@ -116,6 +117,14 @@ export function createWeatherMap(el, { onPick }) {
   const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
   const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
     icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km === RADIUS_KM ? `${km} km` : km}</span>`, iconSize: [40, 14], iconAnchor: [-3, 7] }) }).addTo(map));
+  // No satélite o fundo é claro e variado: anéis mais fortes e com contorno escuro.
+  function styleRings() {
+    const sat = baseKey === 'satelite';
+    el.classList.toggle('wx-sat', sat);
+    circle.setStyle({ weight: sat ? 2.5 : 1.5, opacity: sat ? 1 : 0.85 });
+    rings.forEach((r) => r.setStyle({ weight: sat ? 1.8 : 1, opacity: sat ? 0.9 : 0.35, dashArray: sat ? '4 6' : '2 6' }));
+  }
+  styleRings();
   const centerMarker = L.marker([0, 0], {
     draggable: true, keyboard: true, title: 'Centro da região (arraste para mudar)',
     icon: L.divIcon({ className: '', html: '<div class="wx-center"></div>', iconSize: [16, 16] }),

@@ -15,7 +15,7 @@ const WIND = [[0, '#3b4fa8'], [8, '#3a7fd0'], [16, '#36b5c9'], [26, '#4fcf7a'], 
 export const LAYERS = {
   temp: { label: 'Temperatura', unit: '°C', min: -5, max: 42, ticks: [0, 10, 20, 30, 40],
     stops: [[-5, '#7a4fc9'], [3, '#4f64dc'], [10, '#3b9fe6'], [15, '#35c9c0'], [19, '#62d672'], [23, '#cfe24d'], [27, '#f6c03c'], [31, '#f1862e'], [35, '#e3422c'], [39, '#b51e4c'], [42, '#7a1040']], fmt: (v) => Math.round(v) },
-  precip: { label: 'Chuva', unit: 'mm/h', min: 0, max: 40, sqrt: true, ticks: [0.5, 2, 5, 10, 20, 40], stops: [[0, '#2f6fd600'], [0.15, '#62b7f033'], [0.5, '#4aa3eb99'], [1.5, '#2f73d8d0'], [3, '#28b463e6'], [6, '#d8e03a'], [12, '#f29a2e'], [25, '#e0402c'], [40, '#c42fd1']], fmt: (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) },
+  precip: { label: 'Chuva', unit: 'mm/h', min: 0, max: 40, sqrt: true, ticks: [0.5, 2, 5, 10, 20, 40], words: [[0.8, 'Fraca'], [5, 'Moderada'], [16, 'Forte'], [40, 'Muito forte']], stops: [[0, '#2f6fd600'], [0.15, '#62b7f033'], [0.5, '#4aa3eb99'], [1.5, '#2f73d8d0'], [3, '#28b463e6'], [6, '#d8e03a'], [12, '#f29a2e'], [25, '#e0402c'], [40, '#c42fd1']], fmt: (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) },
   wind: { label: 'Vento', unit: 'km/h', min: 0, max: 130, ticks: [0, 20, 40, 60, 80, 100], stops: WIND, fmt: (v) => Math.round(v) },
   gust: { label: 'Rajadas', unit: 'km/h', min: 0, max: 130, ticks: [0, 20, 40, 60, 80, 100], stops: WIND, fmt: (v) => Math.round(v) },
   clouds: { label: 'Nuvens', unit: '%', min: 0, max: 100, ticks: [0, 25, 50, 75, 100], stops: [[0, '#9fb4c800'], [15, '#c8d4df22'], [40, '#dbe3eb70'], [70, '#e6ecf1b8'], [100, '#f2f5f8e6']], fmt: (v) => Math.round(v) },
@@ -307,7 +307,10 @@ export function createWeatherMap(el, { onPick }) {
     const Lr = LAYERS[st.layer];
     const pos = (v) => Lr.norm(v) * 100;
     const grad = Lr.stops.map(([v, c]) => `${c.length > 7 ? c.slice(0, 7) : c} ${pos(v)}%`).join(',');
-    $q('.wx-legend').innerHTML = `<span class="wx-unit">${Lr.label} · ${Lr.unit}</span><div class="wx-bar" style="background:linear-gradient(90deg,${grad})">${Lr.ticks.map((t) => `<i style="left:${pos(t)}%">${t}</i>`).join('')}</div>`;
+    const marks = Lr.words
+      ? Lr.words.map(([t, w], k) => `<i class="w${k === Lr.words.length - 1 ? ' end' : ''}" style="left:${pos(t)}%">${w}</i>`).join('')
+      : Lr.ticks.map((t) => `<i style="left:${pos(t)}%">${t}</i>`).join('');
+    $q('.wx-legend').innerHTML = `<span class="wx-unit">${Lr.words ? Lr.label : `${Lr.label} · ${Lr.unit}`}</span><div class="wx-bar" style="background:linear-gradient(90deg,${grad})">${marks}</div>`;
   }
 
   function drawDays() {
@@ -346,25 +349,38 @@ export function createWeatherMap(el, { onPick }) {
   // Toque no mapa com um cartão aberto só fecha o cartão (não abre outro por engano).
   let lastClose = 0;
   map.on('popupclose', () => { lastClose = Date.now(); });
-  map.on('click', (e) => {
-    if (!st.grid || onOverlay(e) || Date.now() - lastClose < 400) return;
+  // Cartão com o tempo de um ponto (clique no mapa) ou de uma cidade vizinha (toque no nome).
+  let openCity = null;
+  function openPoint(latlng, city) {
+    if (!st.grid) return;
     map.closeTooltip(tip);
-    const { lat, lng } = e.latlng;
+    const { lat, lng } = latlng;
     const v = valuesAt(lat, lng);
-    const inside = st.region && map.distance(e.latlng, [st.region.lat, st.region.lon]) <= RADIUS_KM * 1000;
+    const inside = st.region && map.distance(latlng, [st.region.lat, st.region.lon]) <= RADIUS_KM * 1000;
     const div = document.createElement('div');
     div.className = 'wx-pop';
     const n1 = (x) => x.toFixed(1).replace('.', ',');
-    div.innerHTML = (v ? `<div class="wx-pop-h"><b>${Math.round(v.temp)}°</b><span>${esc(fmtTime(st.grid.times[Math.floor(st.hour)]))}</span></div>
+    const when = esc(fmtTime(st.grid.times[Math.floor(st.hour)]));
+    div.innerHTML = (city ? `<div class="wx-pop-city">${esc(city.name)}<span>${Math.round(city.km)} km do centro · ${when}</span></div>` : '')
+      + (v ? `<div class="wx-pop-h"><b>${Math.round(v.temp)}°</b>${city ? '' : `<span>${when}</span>`}</div>
       <dl>
         <div><dt>Chuva</dt><dd>${n1(v.precip)} mm/h</dd></div>
         <div><dt>Nuvens</dt><dd>${Math.round(v.clouds)}%</dd></div>
         <div><dt>Vento</dt><dd>${Math.round(v.wind)} km/h ${DIRS[Math.round(v.dir / 45) % 8]}</dd></div>
         <div><dt>Rajadas</dt><dd>${Math.round(v.gust)} km/h</dd></div>
       </dl>` : '<div>Fora da área com previsão.</div>')
-      + (inside ? '' : '<button type="button">Monitorar este local</button>');
-    div.querySelector('button')?.addEventListener('click', () => { map.closePopup(); onPick(lat, lng); });
-    L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(e.latlng).setContent(div).openOn(map);
+      + (city ? '<button type="button">Ver previsão completa</button>' : inside ? '' : '<button type="button">Monitorar este local</button>');
+    div.querySelector('button')?.addEventListener('click', () => {
+      map.closePopup();
+      if (city) onPick(city.lat, city.lon, city.uf ? `${city.name} – ${city.uf}` : city.name);
+      else onPick(lat, lng);
+    });
+    L.popup({ minWidth: 196, maxWidth: 196, className: 'wx-popup', offset: city ? [0, -4] : [0, 7], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 140] }).setLatLng(latlng).setContent(div).openOn(map);
+  }
+  map.on('popupclose', () => { openCity?.getElement()?.classList.remove('on'); openCity = null; });
+  map.on('click', (e) => {
+    if (!st.grid || onOverlay(e) || Date.now() - lastClose < 400) return;
+    openPoint(e.latlng);
   });
 
   return {
@@ -386,8 +402,14 @@ export function createWeatherMap(el, { onPick }) {
     setCities(list) {
       cityLayer.clearLayers();
       for (const c of list) {
-        L.marker([c.lat, c.lon], { pane: 'outline', interactive: false, keyboard: false,
+        const m = L.marker([c.lat, c.lon], { pane: 'outline', keyboard: true, title: `${c.name}: ver o tempo`, riseOnHover: true,
           icon: L.divIcon({ className: 'wx-city', html: `<i></i><span>${esc(c.name)} · ${Math.round(c.km)} km</span>`, iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(cityLayer);
+        m.on('click', () => {
+          if (Date.now() - lastClose < 400 && openCity === m) return;
+          openPoint(m.getLatLng(), c);
+          openCity = m;
+          m.getElement()?.classList.add('on');
+        });
       }
     },
     setGrid(grid) {

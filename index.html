@@ -22,16 +22,15 @@
 <body>
 <div class="page">
 
-<header class="bar">
-  <div class="brand">
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Clima 72 — início">
     <span class="sun-dot" aria-hidden="true"></span>
-    <span class="brand-name">Clima</span>
-    <span class="region" id="regionName">Carregando região…</span>
-  </div>
+    <span class="brand-name">Clima <span>72</span></span>
+  </a>
   <form id="searchForm" class="search" autocomplete="off" role="search">
-    <input id="searchInput" type="search" placeholder="Buscar cidade" aria-label="Buscar cidade">
-    <button type="submit">Buscar</button>
-    <button type="button" id="locateBtn" class="ghost" title="Usar minha localização">Minha localização</button>
+    <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="searchInput" type="search" placeholder="Buscar cidade" aria-label="Buscar cidade" enterkeyhint="search" aria-controls="searchResults">
+    <button type="button" id="locateBtn" class="locate" title="Usar minha localização" aria-label="Usar minha localização"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3-7 6.9 0 5 7 12.1 7 12.1s7-7.1 7-12.1c0-3.9-3.1-6.9-7-6.9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.4" fill="currentColor"/></svg><span>Minha localização</span></button>
     <ul id="searchResults" class="results" hidden></ul>
   </form>
 </header>
@@ -40,6 +39,7 @@
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="shade" aria-hidden="true"></div>
   <div class="hero-top">
+    <p class="place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3-7 6.9 0 5 7 12.1 7 12.1s7-7.1 7-12.1c0-3.9-3.1-6.9-7-6.9z" fill="currentColor"/><circle cx="12" cy="9.5" r="2.4" fill="#0b1224"/></svg><span id="regionName">Carregando região…</span></p>
     <span class="chip" id="when" aria-live="polite">Carregando previsão…</span>
     <button type="button" class="chip-btn" id="goNow" hidden>Voltar para agora</button>
     <span class="chip soft" id="status" role="status" hidden></span>
@@ -73,6 +73,7 @@
     <h2>Próximas 72 horas</h2>
     <p>Linha: temperatura. Barras: chance de chuva. Toque numa hora para ver o céu.</p>
   </div>
+  <div class="hours" id="hours" role="list" aria-label="Previsão hora a hora"></div>
   <div class="h72-scroll">
     <div class="h72">
       <div class="h72-line">
@@ -83,6 +84,14 @@
       <div class="h72-labels" id="hlabels"></div>
     </div>
   </div>
+</section>
+
+<section class="block">
+  <div class="block-head">
+    <h2>Detalhes</h2>
+    <p id="detailWhen">&nbsp;</p>
+  </div>
+  <div class="details" id="details"></div>
 </section>
 
 <section class="block two">
@@ -102,7 +111,7 @@
     <p id="mapText" aria-live="polite">&nbsp;</p>
     <ul class="map-key">
       <li><span class="k-ring" aria-hidden="true"></span>Anéis de 10, 20, 30 e 40 km</li>
-      <li><span class="k-city" aria-hidden="true"></span>Cidades vizinhas e distância do centro</li>
+      <li><span class="k-city" aria-hidden="true"></span>Cidades vizinhas: toque numa delas para ver o tempo lá</li>
       <li><span class="k-wind" aria-hidden="true"></span>Linhas brancas: vento em movimento</li>
     </ul>
   </div>
@@ -129,6 +138,12 @@
   <p id="updated"></p>
 </footer>
 
+</div>
+<div class="mini" id="mini" hidden>
+  <span class="sun-dot" aria-hidden="true"></span>
+  <span class="mini-place" id="miniPlace"></span>
+  <span class="mini-now" id="miniNow"></span>
+  <button type="button" class="mini-search" id="miniSearch" aria-label="Buscar outra cidade"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </div>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script type="module" src="app.js?v=dev"></script>

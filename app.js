@@ -27,6 +27,9 @@ const ICON = {
   storm: '<path d="M20 34h26a10 10 0 0 0 0-20 14 14 0 0 0-26 4 8 8 0 0 0 0 16z" fill="#6E7B90"/><path d="M34 36l-8 12h7l-4 10 12-15h-7l4-7z" fill="#FFB547"/>',
   snow: '<path d="M20 36h26a10 10 0 0 0 0-20 14 14 0 0 0-26 4 8 8 0 0 0 0 16z" fill="#DDE5F0"/><g fill="#8fc3ef"><circle cx="24" cy="46" r="3"/><circle cx="34" cy="50" r="3"/><circle cx="44" cy="46" r="3"/></g>',
 };
+ICON.moon = '<path d="M38 10a22 22 0 1 0 16 33A18 18 0 0 1 38 10z" fill="#DDE5F0"/>';
+ICON.partlyNight = '<path d="M30 8a13 13 0 1 0 10 21A11 11 0 0 1 30 8z" fill="#DDE5F0"/><path d="M22 52h24a10 10 0 0 0 0-20 13 13 0 0 0-25 4 8 8 0 0 0 1 16z" fill="#9AA8BC"/>';
+const iconFor = (x) => { const k = describeCode(x.code).kind; return isNight(x) ? (k === 'sun' ? 'moon' : k === 'partly' ? 'partlyNight' : k) : k; };
 const svg = (k) => `<svg viewBox="0 0 64 64" aria-hidden="true">${ICON[k] || ICON.cloud}</svg>`;
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
@@ -137,6 +140,7 @@ function renderHero() {
     ['Índice UV', uv],
   ];
   $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+  $('miniNow').textContent = `${Math.round(x.temp)}° · ${describeCode(x.code).label}${i ? ` · ${dayWord(x.time)}, ${hourWord(x.time)}` : ''}`;
 }
 
 // ---------- linha do tempo ----------
@@ -149,6 +153,8 @@ function setIdx(i, opts = {}) {
   renderHero();
   $('hour').setAttribute('aria-valuetext', $('when').textContent);
   markChart();
+  markHours();
+  renderDetails();
   wmap.setHour(state.idx);
 }
 $('hour').addEventListener('input', (e) => setIdx(Number(e.target.value)));
@@ -249,22 +255,144 @@ function markChart() {
 // ---------- dias e alertas ----------
 function indexOfTime(t) { const j = state.w.findIndex((x) => x.time >= t); return j < 0 ? 0 : j; }
 
+// Cor da temperatura (mesma escala do mapa), usada nas barras de mínima e máxima.
+const TSTOPS = [[10, [59, 159, 230]], [18, [53, 201, 192]], [22, [98, 214, 114]], [26, [207, 226, 77]], [30, [246, 192, 60]], [34, [241, 134, 46]], [38, [227, 66, 44]]];
+function tColor(t) {
+  if (t <= TSTOPS[0][0]) return `rgb(${TSTOPS[0][1]})`;
+  for (let k = 1; k < TSTOPS.length; k++) {
+    const [b, cb] = TSTOPS[k];
+    if (t <= b) { const [a, ca] = TSTOPS[k - 1]; const f = (t - a) / (b - a); return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * f))})`; }
+  }
+  return `rgb(${TSTOPS.at(-1)[1]})`;
+}
+
 function renderDays() {
   const days = dailySummary(state.locs[0], 3);
+  const lo = Math.min(...days.map((d) => d.min)), hi = Math.max(...days.map((d) => d.max));
+  const pos = (t) => ((t - lo) / Math.max(1, hi - lo)) * 100;
+  const nowT = state.locs[0].current.temp;
   $('days').innerHTML = days.map((d, k) => {
-    const kind = describeCode(d.code).kind;
     const name = k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : WEEKDAY[new Date(dayIndex(d.date) * 864e5).getUTCDay()].replace(/^./, (c) => c.toUpperCase());
-    return `<button type="button" class="dcard" style="--k:${k}" data-t="${esc(d.date)}T14:00">
-      <span class="dicon">${svg(kind)}</span>
-      <span class="dtext"><b>${esc(name)}</b><small>${esc(describeCode(d.code).label)} · ${esc(fmtDate(d.date))}</small></span>
-      <span class="dtemp"><b>${Math.round(d.max)}°</b><small>${Math.round(d.min)}°</small></span>
-      <span class="drain"><b>${d.prob}%</b><small>${n1(d.precip)} mm</small></span>
+    const dot = k === 0 ? `<i class="rdot" style="left:${clamp(pos(nowT), 0, 100).toFixed(1)}%" title="Agora: ${Math.round(nowT)}°"></i>` : '';
+    return `<button type="button" class="dcard" style="--k:${k}" data-t="${esc(d.date)}T14:00" aria-label="${esc(name)}: ${esc(describeCode(d.code).label)}, mínima ${Math.round(d.min)}°, máxima ${Math.round(d.max)}°, chance de chuva ${d.prob}%">
+      <span class="dicon">${svg(describeCode(d.code).kind)}<small class="${d.prob >= 30 ? '' : 'dry'}">${d.prob >= 30 ? `${d.prob}%` : ''}</small></span>
+      <span class="dtext"><b>${esc(name)}</b><small>${esc(describeCode(d.code).label)}${d.precip >= 0.1 ? ` · ${n1(d.precip)} mm` : ''}</small></span>
+      <span class="dmin">${Math.round(d.min)}°</span>
+      <span class="range"><span class="rbar" style="left:${pos(d.min).toFixed(1)}%;right:${(100 - pos(d.max)).toFixed(1)}%;background:linear-gradient(90deg,${tColor(d.min)},${tColor(d.max)})"></span>${dot}</span>
+      <span class="dmax">${Math.round(d.max)}°</span>
     </button>`;
   }).join('');
   $('days').querySelectorAll('.dcard').forEach((b) => b.addEventListener('click', () => {
     const t = b.dataset.t;
     setIdx(t.slice(0, 10) === state.w[0].time.slice(0, 10) ? 0 : indexOfTime(t));
   }));
+}
+
+// ---------- faixa hora a hora ----------
+function renderHours() {
+  $('hours').innerHTML = state.w.map((x, i) => {
+    const y = at(i);
+    const h = hourNum(x.time);
+    const lbl = i === 0 ? 'Agora' : h === 0 ? fmtDate(x.time.slice(0, 10)).split(' ')[0].replace(/^./, (c) => c.toUpperCase()) : `${h}h`;
+    return `<button type="button" class="hr${h === 0 && i ? ' midnight' : ''}" role="listitem" data-i="${i}" aria-label="${esc(fmtTime(x.time))}: ${Math.round(y.temp)}°, ${esc(describeCode(y.code).label)}, chance de chuva ${Math.round(x.prob)}%">
+      <span class="hr-t">${esc(lbl)}</span>${svg(iconFor(y))}<b>${Math.round(y.temp)}°</b><small>${x.prob >= 20 ? `${Math.round(x.prob)}%` : '&nbsp;'}</small></button>`;
+  }).join('');
+  $('hours').querySelectorAll('.hr').forEach((b) => b.addEventListener('click', () => setIdx(Number(b.dataset.i))));
+}
+function markHours() {
+  const box = $('hours');
+  const sel = box.querySelector(`.hr[data-i="${state.idx}"]`);
+  box.querySelectorAll('.hr.sel').forEach((b) => b !== sel && b.classList.remove('sel'));
+  if (!sel) return;
+  sel.classList.add('sel');
+  // Mantém a hora escolhida à vista, sem rolar a página.
+  const left = sel.offsetLeft - box.clientWidth / 2 + sel.clientWidth / 2;
+  box.scrollTo({ left: Math.max(0, left), behavior: reduced ? 'auto' : 'smooth' });
+}
+
+// ---------- detalhes da hora escolhida ----------
+const SYN = 29.530588853, NEW_MOON = Date.UTC(2000, 0, 6, 18, 14) / 864e5;
+function moonInfo(t) {
+  const d = Date.UTC(...t.slice(0, 10).split('-').map((v, k) => (k === 1 ? v - 1 : +v)), hourNum(t)) / 864e5;
+  const p = ((((d - NEW_MOON) / SYN) % 1) + 1) % 1;
+  const names = ['Lua nova', 'Lua crescente', 'Quarto crescente', 'Crescente gibosa', 'Lua cheia', 'Minguante gibosa', 'Quarto minguante', 'Lua minguante'];
+  const ill = (1 - Math.cos(2 * Math.PI * p)) / 2;
+  const toFull = ((0.5 - p + 1) % 1) * SYN;
+  return { p, name: names[Math.round(p * 8) % 8], ill, toFull };
+}
+function moonSvg(p) {
+  // Parte iluminada: semicírculo + elipse (desenho simples, à direita quando crescente).
+  const r = 22, waxing = p < 0.5, k = Math.cos(2 * Math.PI * p);
+  const rx = Math.abs(k) * r, sweepOuter = waxing ? 1 : 0, sweepInner = (k > 0) === waxing ? 0 : 1;
+  return `<svg viewBox="-28 -28 56 56" aria-hidden="true"><circle r="${r}" fill="#26324a"/>
+    <path d="M0 ${-r} A${r} ${r} 0 0 ${sweepOuter} 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${sweepInner} 0 ${-r}Z" fill="#E8EDF6"/></svg>`;
+}
+const fmtHM = (h) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+function uvLevel(v) { return v < 3 ? 'Baixo' : v < 6 ? 'Moderado' : v < 8 ? 'Alto' : v < 11 ? 'Muito alto' : 'Extremo'; }
+
+function renderDetails() {
+  const i = state.idx, x = at(i);
+  if (!x) return;
+  const loc = state.locs[0], abs = loc.startIndex + i;
+  $('detailWhen').textContent = i === 0 ? 'Agora, na região escolhida' : `Para ${dayWord(x.time)}, ${hourWord(x.time)}`;
+  const cards = [];
+  const day = x.time.slice(0, 10);
+  const dayHours = loc.hours.filter((h) => h.time.startsWith(day));
+
+  // Índice UV
+  if (x.uv != null) {
+    const v = isNight(x) ? 0 : x.uv;
+    const peak = dayHours.reduce((m, h) => (h.uv != null && h.uv > m.uv ? h : m), { uv: -1 });
+    const note = peak.uv > 0 && peak.time > x.time ? `Máximo de ${n1(peak.uv)} (${uvLevel(peak.uv).toLowerCase()}) às ${hourWord(peak.time)}.` : peak.uv >= 3 && !isNight(x) ? 'Use protetor solar entre 10h e 16h.' : `${uvLevel(v)} no restante do dia.`;
+    cards.push(['uv', 'Índice UV', `<b class="big">${n1(v)}</b><span class="lvl">${uvLevel(v)}</span>
+      <span class="uvbar"><i style="left:${clamp((v / 11) * 100, 0, 100).toFixed(1)}%"></i></span><p>${esc(note)}</p>`]);
+  }
+  // Sensação
+  const dF = x.feels - x.temp;
+  cards.push(['feels', 'Sensação', `<b class="big">${Math.round(x.feels)}°</b>
+    <p>${Math.abs(dF) < 1.5 ? 'Parecida com a temperatura real.' : dF > 0 ? `${Math.round(dF)}° acima da temperatura real, por causa da umidade.` : `${Math.round(-dF)}° abaixo da temperatura real, por causa do vento.`}</p>`]);
+  // Vento
+  const dir = x.dir || 0;
+  cards.push(['wind', 'Vento', `<div class="wind"><svg viewBox="-40 -40 80 80" aria-hidden="true">
+      <circle r="33" fill="none" stroke="rgba(238,242,248,.18)" stroke-width="1.5"/>
+      ${['N', 'L', 'S', 'O'].map((t, k) => `<text x="${[0, 27, 0, -27][k]}" y="${[-24, 4, 31, 4][k]}" text-anchor="middle">${t}</text>`).join('')}
+      <g transform="rotate(${Math.round(dir + 180)})"><path d="M0 -26 L6 -14 L1.6 -15 L1.6 22 L-1.6 22 L-1.6 -15 L-6 -14Z" fill="#FFB547"/></g></svg>
+      <div><b class="big">${Math.round(x.wind)}</b> <span class="unit">km/h</span><p>Vindo de ${DIRS[Math.round(dir / 45) % 8]} · rajadas de ${Math.round(x.gust)} km/h</p></div></div>`]);
+  // Umidade e ponto de orvalho
+  cards.push(['rh', 'Umidade', `<b class="big">${Math.round(x.rh)}%</b>
+    <p>${x.dew != null ? `Ponto de orvalho de ${Math.round(x.dew)}°${x.dew >= 21 ? ': ar abafado.' : x.dew <= 10 ? ': ar seco.' : '.'}` : '&nbsp;'}</p>`]);
+  // Visibilidade
+  if (x.vis != null) {
+    const v = x.vis;
+    cards.push(['vis', 'Visibilidade', `<div><b class="big">${v >= 10 ? Math.round(v) : n1(v)}</b> <span class="unit">km</span></div>
+      <p>${v >= 10 ? 'Visibilidade excelente.' : v >= 5 ? 'Visibilidade boa.' : v >= 2 ? 'Visibilidade reduzida.' : 'Visibilidade ruim: atenção na estrada.'}</p>`]);
+  }
+  // Pressão com tendência de 3 h
+  if (x.pressure != null) {
+    const prev = loc.hours[abs - 3]?.pressure;
+    const d = prev != null ? x.pressure - prev : 0;
+    const trend = d > 0.8 ? ['↑', 'Subindo'] : d < -0.8 ? ['↓', 'Caindo'] : ['→', 'Estável'];
+    const a = clamp((x.pressure - 990) / 40, 0, 1) * 240 - 120;
+    cards.push(['press', 'Pressão', `<div class="gauge"><svg viewBox="-40 -40 80 70" aria-hidden="true">
+        <path d="M-27.7 16 A32 32 0 1 1 27.7 16" fill="none" stroke="rgba(238,242,248,.16)" stroke-width="5" stroke-linecap="round"/>
+        <g transform="rotate(${a.toFixed(1)})"><line x1="0" y1="-20" x2="0" y2="-34" stroke="#FFB547" stroke-width="3.5" stroke-linecap="round"/></g>
+        <text y="2" text-anchor="middle" class="g-val">${Math.round(x.pressure)}</text><text y="14" text-anchor="middle">hPa</text></svg>
+        <p>${trend[0]} ${trend[1]} nas últimas 3 horas.</p></div>`]);
+  }
+  // Sol
+  const [rise, set] = sunFor(x.time);
+  const hr = hourNum(x.time) + 0.5, f = clamp((hr - rise) / (set - rise), 0, 1);
+  const sx = -30 + 60 * f, sy = 12 - Math.sin(Math.PI * f) * 30;
+  cards.push(['sun', 'Sol', `<svg class="sunarc" viewBox="-36 -24 72 42" aria-hidden="true">
+      <path d="M-30 12 Q0 -48 30 12" fill="none" stroke="rgba(238,242,248,.25)" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="-34" y1="12" x2="34" y2="12" stroke="rgba(238,242,248,.25)"/>
+      ${hr > rise && hr < set ? `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="4.5" fill="#FFB547"/>` : ''}</svg>
+    <div class="sunrow"><span>Nascer<b>${fmtHM(rise)}</b></span><span>Pôr<b>${fmtHM(set)}</b></span></div>`]);
+  // Lua
+  const m = moonInfo(x.time);
+  cards.push(['moon', 'Lua', `<div class="moon">${moonSvg(m.p)}<div><b class="mid">${m.name}</b><p>${Math.round(m.ill * 100)}% iluminada${m.toFull > 0.6 && m.toFull < 29 ? ` · cheia em ${Math.round(m.toFull)} dias` : ''}</p></div></div>`]);
+
+  $('details').innerHTML = cards.map(([id, t, body]) => `<article class="dt dt-${id}"><h3>${t}</h3>${body}</article>`).join('');
 }
 
 function dryWindow() {
@@ -325,7 +453,7 @@ $('copyVars').addEventListener('click', async () => {
 });
 
 // ---------- mapa ----------
-const wmap = createWeatherMap($('map'), { onPick: (lat, lon) => selectRegion(lat, lon) });
+const wmap = createWeatherMap($('map'), { onPick: (lat, lon, name) => selectRegion(lat, lon, name) });
 
 // Cidades vizinhas pelo OpenStreetMap (Overpass, gratuito), guardadas por 30 dias no navegador.
 const kmBetween = (a, b, c, d) => {
@@ -347,7 +475,7 @@ async function localCities(lat, lon) {
   if (lat > 6 || lat < -34.5 || lon < -74.5 || lon > -28.5) return [];
   municipios ||= fetch('data/municipios.json?v=dev').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`municípios ${r.status}`))));
   const rows = await municipios.catch((e) => { municipios = null; throw e; });
-  return nearest(rows.map(([name, la, lo]) => ({ name, lat: la, lon: lo })), lat, lon);
+  return nearest(rows.map(([name, la, lo, uf]) => ({ name, uf, lat: la, lon: lo })), lat, lon);
 }
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function osmCities(lat, lon) {
@@ -429,17 +557,18 @@ function showData(locs, keepIdx) {
   state.w = windowHours(locs[0]);
   targets.length = 0;
   $('hour').max = state.w.length - 1;
-  renderPresets(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
+  renderPresets(); renderHours(); renderChart(); renderDays(); renderAlerts(); renderTable(); renderMapText(cities);
   setIdx(keepIdx ? state.idx : 0, { keepPlay: keepIdx });
   $('updated').textContent = `Atualizado: ${fmtDate(locs[0].current.time.slice(0, 10))} ${locs[0].current.time.slice(11, 16)} (hora local da região)`;
 }
+function setPlace(n) { $('regionName').textContent = n; $('miniPlace').textContent = n; }
 function status(text) { $('status').hidden = !text; $('status').textContent = text || ''; }
 
 let reqId = 0, cities = null;
 async function selectRegion(lat, lon, name, { quiet } = {}) {
   const id = ++reqId;
   state.region = { lat, lon, name: name || `${lat.toFixed(3)}, ${lon.toFixed(3)}` };
-  $('regionName').textContent = state.region.name;
+  setPlace(state.region.name);
   let shown = !!quiet;
   if (!quiet) {
     wmap.setRegion(lat, lon);
@@ -459,7 +588,7 @@ async function selectRegion(lat, lon, name, { quiet } = {}) {
     fetchCities(lat, lon).then((c) => { if (id !== reqId) return; cities = c; wmap.setCities(c); if (state.locs.length) renderMapText(c); }).catch((e) => console.warn('cidades vizinhas:', e.message));
   }
   if (!name) reverseName(lat, lon).then((n) => {
-    if (n && id === reqId) { state.region.name = n; $('regionName').textContent = n; save(); renderTelegram(); }
+    if (n && id === reqId) { state.region.name = n; setPlace(n); save(); renderTelegram(); }
   });
   save();
   renderTelegram();
@@ -486,28 +615,43 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(state.region)
 // Céu animado, comandado pela hora escolhida
 runScene($('sky'), () => (state.w.length ? target(state.idx) : null), reduced);
 
-// Busca de cidades (geocodificação gratuita da Open-Meteo)
-$('searchForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
+// Busca de cidades (geocodificação gratuita da Open-Meteo): resultados enquanto digita.
+let searchT = 0, searchSeq = 0;
+async function runSearch() {
   const q = $('searchInput').value.trim();
   const ul = $('searchResults');
-  if (q.length < 2) return;
+  if (q.length < 2) { ul.hidden = true; return; }
+  const seq = ++searchSeq;
   try {
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=pt&format=json`);
     const j = await r.json();
+    if (seq !== searchSeq) return;
     const res = j.results || [];
     ul.innerHTML = res.length
-      ? res.map((x, i) => `<li><button type="button" data-i="${i}">${esc(x.name)}${x.admin1 ? `, ${esc(x.admin1)}` : ''} <span class="muted">${esc(x.country || '')}</span></button></li>`).join('')
-      : '<li class="muted">Nenhuma cidade encontrada.</li>';
+      ? res.map((x, i) => `<li><button type="button" data-i="${i}"><b>${esc(x.name)}</b><span>${esc([x.admin1, x.country].filter(Boolean).join(', '))}</span></button></li>`).join('')
+      : '<li class="empty">Nenhuma cidade encontrada.</li>';
     ul.hidden = false;
     ul.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       const x = res[Number(b.dataset.i)];
       ul.hidden = true;
+      $('searchInput').value = '';
+      $('searchInput').blur();
       selectRegion(x.latitude, x.longitude, `${x.name}${x.admin1 ? ` – ${x.admin1}` : ''}`);
+      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     }));
-  } catch { ul.innerHTML = '<li class="muted">Busca indisponível.</li>'; ul.hidden = false; }
-});
+  } catch { if (seq === searchSeq) { ul.innerHTML = '<li class="empty">Busca indisponível no momento.</li>'; ul.hidden = false; } }
+}
+$('searchInput').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 350); });
+$('searchForm').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(searchT); runSearch(); });
+$('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('searchResults').hidden = true; } });
 document.addEventListener('click', (e) => { if (!$('searchForm').contains(e.target)) $('searchResults').hidden = true; });
+
+// Barra compacta no topo quando o céu sai da tela
+new IntersectionObserver(([e]) => { $('mini').hidden = e.isIntersecting; }, { rootMargin: '-80px 0px 0px 0px' }).observe($('hero'));
+$('miniSearch').addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  setTimeout(() => $('searchInput').focus({ preventScroll: true }), reduced ? 0 : 350);
+});
 
 $('locateBtn').addEventListener('click', () => {
   if (!navigator.geolocation) return;

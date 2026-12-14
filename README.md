@@ -66,3 +66,12 @@ O agendador do GitHub atrasa horas ou descarta disparos em repositórios pequeno
 3. **Teste:** use *Test run* no cron-job.org. A resposta certa é **204**. Em Actions aparece uma execução chamada "Envio automático"; fora do horário ela não envia (aguarda só até 3 h antes do horário), então teste perto do horário ou confira apenas o 204.
 
 Se a chave vencer ou for apagada, os envios voltam a depender só do agendador do GitHub (com atrasos). Para revogar: GitHub → Settings → Developer settings → Personal access tokens.
+
+## Resumo pluviométrico (página restrita)
+
+Página **/pluviometria.html**: escolha a planilha de precipitação do dia (.xlsx), confira a prévia e toque em **Enviar no Telegram**. A mensagem vai para os mesmos contatos do clima.
+
+- A planilha é lida **no próprio aparelho** (abas `bdPrecipitação`, `Base` e `Média Histórica`); nenhum dado vai para servidores. Só o texto do resumo segue para o GitHub Actions, que envia ao Telegram (workflow `pluvio.yml`).
+- O resumo traz: média do dia e pontos com chuva; acumulado de 7 dias, do mês (comparado à média histórica do mês) e do ano (comparado ao esperado até a data); pontos com mais chuva no mês e no ano; pontos sem leitura ("-" na aba Base, fora das contas).
+- **Acesso:** cada aparelho usa a sua chave do GitHub, guardada só nele. Crie uma chave por aparelho (celular, notebook) do mesmo jeito da chave do cron-job.org: *Fine-grained token*, **Only select repositories → Clima-72**, **Actions: Read and write**. Na página, cole a chave e toque em **Conectar**. Para tirar o acesso de um aparelho, apague a chave dele no GitHub (ou use "Desconectar" no próprio aparelho).
+- Sem a chave, a página abre mas não envia nada.

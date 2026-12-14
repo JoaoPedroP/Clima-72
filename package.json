@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/weather.test.mjs",
+    "test": "node --test test/weather.test.mjs test/pluvio.test.mjs",
     "report": "node scripts/report.mjs",
     "dev": "npx --yes serve -l 5173 ."
   }

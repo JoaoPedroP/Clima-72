@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
+<title>Pluviometria — Clima 72</title>
+<link rel="preload" href="vendor/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=dev">
+<link rel="stylesheet" href="pluvio.css?v=dev">
+</head>
+<body>
+<div class="page pv">
+
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Clima 72 — início">
+    <span class="sun-dot" aria-hidden="true"></span>
+    <span class="brand-name">Clima <span>72</span></span>
+  </a>
+  <span class="pv-tag">Pluviometria</span>
+</header>
+
+<section class="card" id="access">
+  <h2>Acesso</h2>
+  <div id="accessOff">
+    <p class="muted">Cole a chave de acesso do GitHub deste aparelho. Ela fica salva só aqui e serve apenas para disparar o envio do resumo.</p>
+    <div class="pv-row">
+      <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" aria-label="Chave de acesso do GitHub">
+      <button type="button" id="connect" class="pv-main">Conectar</button>
+    </div>
+    <p class="pv-msg" id="accessMsg" role="status"></p>
+  </div>
+  <div id="accessOn" hidden>
+    <p><span class="pv-ok">●</span> Este aparelho está conectado.</p>
+    <button type="button" id="disconnect" class="ghost">Desconectar este aparelho</button>
+  </div>
+</section>
+
+<section class="card" id="upload">
+  <h2>Planilha do dia</h2>
+  <p class="muted">Escolha a planilha de precipitação (.xlsx). Ela é lida aqui mesmo, no aparelho; nada é enviado para servidores.</p>
+  <label class="pv-file">
+    <input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    <span id="fileName">Escolher planilha</span>
+  </label>
+  <p class="pv-msg" id="fileMsg" role="status"></p>
+</section>
+
+<section class="card" id="summary" hidden>
+  <div class="pv-head">
+    <h2>Resumo</h2>
+    <label class="pv-date">Dia <select id="day"></select></label>
+  </div>
+  <div class="pv-preview" id="preview" aria-live="polite"></div>
+  <button type="button" id="send" class="pv-main pv-send">Enviar no Telegram</button>
+  <p class="pv-msg" id="sendMsg" role="status"></p>
+</section>
+
+</div>
+<script type="module" src="pluvio-page.js?v=dev"></script>
+</body>
+</html>

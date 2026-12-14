@@ -252,11 +252,15 @@ export function createWeatherMap(el, { onPick }) {
       <div class="wx-legend"></div>
       <div class="wx-time">
         <button type="button" class="wx-play" aria-label="Animar previsão">${ICON_PLAY}</button>
-        <div class="wx-track">
-          <input type="range" min="0" max="71" step="1" value="0" aria-label="Hora da previsão">
+        <div class="wx-track" style="--p:0">
+          <div class="wx-rail">
+            <div class="wx-ticks" aria-hidden="true"></div>
+            <div class="wx-fill" aria-hidden="true"></div>
+            <input type="range" min="0" max="71" step="1" value="0" aria-label="Hora da previsão">
+            <output class="wx-now" aria-hidden="true">Agora</output>
+          </div>
           <div class="wx-days"></div>
         </div>
-        <output class="wx-now">agora</output>
       </div>
     </div>`;
   L.DomEvent.disableClickPropagation(ui);
@@ -330,7 +334,10 @@ export function createWeatherMap(el, { onPick }) {
     buildField(); field.reset();
     if (Math.round(h) !== lastWindHour || !st.playing) { lastWindHour = Math.round(h); buildWind(); }
     const t = st.grid.times[Math.floor(h)];
-    $q('.wx-now').textContent = Math.floor(h) === 0 ? 'agora' : fmtTime(t);
+    const label = Math.floor(h) === 0 ? 'Agora' : fmtTime(t).replace(/^./, (c) => c.toUpperCase());
+    $q('.wx-now').textContent = label;
+    slider.setAttribute('aria-valuetext', label);
+    $q('.wx-track').style.setProperty('--p', (h / Math.max(1, st.grid.times.length - 1)).toFixed(4));
     drawLegend();
   }
   function redraw() { setHour(st.hour); }
@@ -345,23 +352,32 @@ export function createWeatherMap(el, { onPick }) {
     $q('.wx-legend').innerHTML = `<span class="wx-unit">${Lr.words ? Lr.label : `${Lr.label} · ${Lr.unit}`}</span><div class="wx-bar" style="background:linear-gradient(90deg,${grad})">${marks}</div>`;
   }
 
+  // Linha do tempo: faixas por dia (com a data) embaixo e marquinhas de 6 em 6 h no trilho.
   function drawDays() {
-    const days = [];
-    st.grid.times.forEach((t, i) => { if (i === 0 || t.endsWith('T00:00')) days.push([i, t]); });
-    const n = Math.max(1, st.grid.times.length - 1);
-    // Não deixa rótulos colados (ex.: "Hoje" às 22h e o dia seguinte logo depois).
-    const shown = days.filter(([i]) => i === 0 || i >= n * 0.12);
+    const times = st.grid.times, n = Math.max(1, times.length - 1);
+    const starts = [];
+    times.forEach((t, i) => { if (i === 0 || t.endsWith('T00:00')) starts.push(i); });
     const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
-    // Horas (6h, 12h, 18h) entre os dias; as de 6h e 18h somem em telas estreitas.
-    const hours = [];
-    st.grid.times.forEach((t, i) => {
+    $q('.wx-days').innerHTML = starts.map((s0, k) => {
+      const e = k + 1 < starts.length ? starts[k + 1] : n;
+      const d = times[s0].slice(0, 10);
+      const name = s0 === 0 ? 'Hoje' : `${cap(fmtDate(d).split(' ')[0])} ${Number(d.slice(8, 10))}`;
+      // Faixa estreita demais (ex.: "Hoje" às 22h) fica sem nome.
+      const tiny = (e - s0) / n < 0.07;
+      return `<span data-i="${s0 === 0 ? 0 : Math.min(n, s0 + 12)}" style="--a:${(s0 / n).toFixed(4)};--w:${((e - s0) / n).toFixed(4)}" title="${esc(name)}">${tiny ? '' : esc(name)}</span>`;
+    }).join('');
+    $q('.wx-ticks').innerHTML = times.map((t, i) => {
       const h = Number(t.slice(11, 13));
-      if (h % 6 || h === 0) return;
-      if (shown.some(([j]) => Math.abs(j - i) < 4)) return;
-      hours.push(`<span class="h${h === 12 ? '' : ' h6'}" style="left:${(i / n) * 100}%">${h}h</span>`);
-    });
-    $q('.wx-days').innerHTML = shown.map(([i, t]) => `<span style="left:${(i / n) * 100}%">${i === 0 ? 'Hoje' : esc(cap(fmtDate(t.slice(0, 10)).split(' ')[0]))}</span>`).join('') + hours.join('');
+      if (i === 0 || h % 6) return '';
+      return `<i class="${h === 0 ? 'day' : h === 12 ? 'noon' : ''}" style="--x:${(i / n).toFixed(4)}"></i>`;
+    }).join('');
   }
+  // Tocar no nome do dia leva ao meio-dia daquele dia.
+  $q('.wx-days').addEventListener('click', (e) => {
+    const sp = e.target.closest('span[data-i]');
+    if (!sp) return;
+    stop(); setHour(Number(sp.dataset.i));
+  });
 
   // ---------- leitura de valores ----------
   const tip = L.tooltip({ direction: 'top', offset: [0, -10], className: 'wx-tip' });

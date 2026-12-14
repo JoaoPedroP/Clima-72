@@ -157,6 +157,8 @@ tr.hot td{color:var(--accent);font-weight:600}
 .wx-track input{width:100%;height:28px;accent-color:#fff;margin:0}
 .wx-days{position:relative;height:16px}
 .wx-days span{position:absolute;top:0;font-size:12px;color:#aab6c0;white-space:nowrap;border-left:1px solid #ffffff44;padding-left:4px;text-transform:capitalize}
+.wx-days span.h{font-size:10.5px;color:#7f8b97;border-left-color:#ffffff22;padding-top:2px}
+@media(max-width:640px){.wx-days span.h6{display:none}}
 .wx-now{min-width:70px;font:700 20px/1 "Bricolage Grotesque",sans-serif;text-align:right}
 .wx-tip{background:#0f161de6;color:#fff;border:0;box-shadow:0 2px 8px #0008;font-size:14px}
 .wx-tip::before{border-top-color:#0f161de6}
@@ -344,3 +346,15 @@ html.wx-lock,html.wx-lock body{overflow:hidden}
 /* Satélite: contorno escuro nos anéis e nos números para destacarem sobre a foto. */
 .wx-sat .leaflet-outline-pane svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 0 3px rgba(0,0,0,.6))}
 .wx-sat .wx-ring-label span{color:#fff;font-size:11px;text-shadow:0 0 2px #000,0 0 4px #000,0 1px 6px #000}
+
+/* Telas grandes: usa mais largura (menos borda vazia) e dá mais espaço ao mapa. */
+@media(min-width:1400px){
+  .page{max-width:min(1760px,calc(100vw - 64px));padding:0 32px 32px}
+  .hero{min-height:660px}
+  .mapsec{grid-template-columns:320px minmax(0,1fr)}
+  #map{height:clamp(560px,78vh,880px)}
+  .wx-bar{max-width:640px}
+}
+@media(min-width:1800px){
+  .details{grid-template-columns:repeat(8,minmax(0,1fr))}
+}

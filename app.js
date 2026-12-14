@@ -418,7 +418,7 @@ async function reverseName(lat, lon) {
 }
 
 // ---------- cache no navegador: mostra a última previsão na hora e atualiza em seguida ----------
-const DATA_KEY = 'clima72.data20', GRID_KEY = 'clima72.grid20', MAX_AGE = 6 * 3600e3;
+const DATA_KEY = 'clima72.data30', GRID_KEY = 'clima72.grid30', MAX_AGE = 6 * 3600e3;
 const near = (c, lat, lon) => c && Math.abs(c.lat - lat) < 1e-3 && Math.abs(c.lon - lon) < 1e-3 && Date.now() - c.at < MAX_AGE;
 function loadData(lat, lon) {
   try {

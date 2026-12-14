@@ -112,8 +112,8 @@ export function createWeatherMap(el, { onPick }) {
   map.createPane('outline').style.zIndex = 490;
 
   const circle = L.circle([0, 0], { pane: 'outline', radius: RADIUS_KM * 1000, color: '#ffffff', weight: 1.5, opacity: 0.85, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
-  // Anéis de distância (5, 10, 15 km) com rótulo em km no topo de cada anel, inclusive o do raio total.
-  const RINGS = [5, 10, 15, RADIUS_KM];
+  // Anéis de distância (10, 20 km) com rótulo em km no topo de cada anel, inclusive o do raio total.
+  const RINGS = [10, 20, RADIUS_KM];
   const rings = RINGS.slice(0, -1).map((km) => L.circle([0, 0], { pane: 'outline', radius: km * 1000, color: '#ffffff', weight: 1, opacity: 0.35, dashArray: '2 6', fill: false, interactive: false }).addTo(map));
   const ringLabels = RINGS.map((km) => L.marker([0, 0], { pane: 'outline', interactive: false, keyboard: false,
     icon: L.divIcon({ className: 'wx-ring-label', html: `<span>${km === RADIUS_KM ? `${km} km` : km}</span>`, iconSize: [40, 14], iconAnchor: [-3, 7] }) }).addTo(map));
@@ -352,7 +352,15 @@ export function createWeatherMap(el, { onPick }) {
     // Não deixa rótulos colados (ex.: "Hoje" às 22h e o dia seguinte logo depois).
     const shown = days.filter(([i]) => i === 0 || i >= n * 0.12);
     const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
-    $q('.wx-days').innerHTML = shown.map(([i, t]) => `<span style="left:${(i / n) * 100}%">${i === 0 ? 'Hoje' : esc(cap(fmtDate(t.slice(0, 10)).split(' ')[0]))}</span>`).join('');
+    // Horas (6h, 12h, 18h) entre os dias; as de 6h e 18h somem em telas estreitas.
+    const hours = [];
+    st.grid.times.forEach((t, i) => {
+      const h = Number(t.slice(11, 13));
+      if (h % 6 || h === 0) return;
+      if (shown.some(([j]) => Math.abs(j - i) < 4)) return;
+      hours.push(`<span class="h${h === 12 ? '' : ' h6'}" style="left:${(i / n) * 100}%">${h}h</span>`);
+    });
+    $q('.wx-days').innerHTML = shown.map(([i, t]) => `<span style="left:${(i / n) * 100}%">${i === 0 ? 'Hoje' : esc(cap(fmtDate(t.slice(0, 10)).split(' ')[0]))}</span>`).join('') + hours.join('');
   }
 
   // ---------- leitura de valores ----------

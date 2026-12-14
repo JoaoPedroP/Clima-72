@@ -1,5 +1,7 @@
 name: Atualizações 6 em 6 h (Telegram)
 
+run-name: ${{ github.event_name == 'schedule' && 'Agendado pelo GitHub (reserva)' || inputs.auto == '1' && 'Envio automático' || 'Envio manual' }}
+
 on:
   schedule:
     # Envios às 11:30, 17:30 e 23:30 (Brasília) = 14:30, 20:30 e 02:30 UTC.
@@ -10,7 +12,13 @@ on:
     - cron: '47 13,19,1 * * *'
     - cron: '9 14,20,2 * * *'
     - cron: '52 14,20,2 * * *'
-  workflow_dispatch: {}
+  # Disparo externo e pontual (cron-job.org), com inputs.auto = '1'. Ver README.
+  workflow_dispatch:
+    inputs:
+      auto:
+        description: "Envio automático (deixe vazio para enviar agora)"
+        required: false
+        default: ''
 
 concurrency:
   group: updates
@@ -33,7 +41,7 @@ jobs:
           node-version: 22
       - name: Escolher o horário e conferir se já foi enviado
         id: slot
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.auto == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -43,8 +51,8 @@ jobs:
           elif [ $h -le 5 ];                  then at=23:30; since="$(date -u +%Y-%m-%d)T00:00:00Z"
           else echo "Fora da janela das atualizações."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "send_at=$at" >> "$GITHUB_OUTPUT"
-          n=$(gh api "repos/${{ github.repository }}/actions/workflows/updates.yml/runs?event=schedule&status=success&created=%3E%3D$since&per_page=20" \
-                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/updates.yml/runs?status=success&created=%3E%3D$since&per_page=50" \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.event == \"schedule\" or .display_title == \"Envio automático\"))] | length")
           echo "atualização das $at: $n envio(s) anteriores"
           if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já enviada; nada a fazer."; fi
       - name: Recuperar a previsão da última mensagem
@@ -60,6 +68,7 @@ jobs:
           MODE: update
           SEND_AT: ${{ steps.slot.outputs.send_at }}
           TZ_NAME: ${{ vars.TZ_NAME }}
+          AUTO: ${{ inputs.auto }}
           LAT: ${{ vars.LAT }}
           LON: ${{ vars.LON }}
           REGION_NAME: ${{ vars.REGION_NAME }}

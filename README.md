@@ -49,3 +49,20 @@ npm test                      # testes da lógica (sem rede)
 npm run dev                   # serve o app em http://localhost:5173
 DRY_RUN=1 LAT=-23.55 LON=-46.63 REGION_NAME="São Paulo" npm run report   # imprime a mensagem sem enviar
 ```
+
+## Envio no horário certo (despertador externo, gratuito)
+
+O agendador do GitHub atrasa horas ou descarta disparos em repositórios pequenos. Para o Telegram chegar no minuto certo, um serviço gratuito (cron-job.org) chama o GitHub um ou dois minutos antes; o robô espera até o horário exato e envia. Os agendamentos do próprio GitHub continuam como reserva e nunca repetem uma mensagem já enviada.
+
+1. **Chave do GitHub** (só para disparar os envios): GitHub → Settings → Developer settings → Personal access tokens → *Fine-grained tokens* → *Generate new token*. Em *Repository access* escolha **Only select repositories → Clima-72**; em *Permissions → Repository permissions* marque **Actions: Read and write** (nada mais). Validade: 1 ano. Copie a chave (ela aparece uma única vez) e não a envie para ninguém.
+2. **cron-job.org:** crie uma conta grátis, em *Settings* ajuste o fuso para `America/Fortaleza` e crie os trabalhos abaixo (*Create cronjob*). Em todos, na aba *Advanced*: método **POST**; cabeçalhos `Authorization: Bearer SUA_CHAVE`, `Accept: application/vnd.github+json` e `Content-Type: application/json`.
+
+| Trabalho | URL | Horários | Corpo (*Request body*) |
+|---|---|---|---|
+| Resumo 05:30 | `https://api.github.com/repos/JoaoPedroP/Clima-72/actions/workflows/daily-report.yml/dispatches` | todo dia 05:28 | `{"ref":"main","inputs":{"auto":"1"}}` |
+| Atualizações | `https://api.github.com/repos/JoaoPedroP/Clima-72/actions/workflows/updates.yml/dispatches` | todo dia 11:28, 17:28 e 23:28 | `{"ref":"main","inputs":{"auto":"1"}}` |
+| Alertas (opcional) | `https://api.github.com/repos/JoaoPedroP/Clima-72/actions/workflows/severe-alerts.yml/dispatches` | a cada 3 horas | `{"ref":"main"}` |
+
+3. **Teste:** use *Test run* no cron-job.org. A resposta certa é **204**. Em Actions aparece uma execução chamada "Envio automático"; fora do horário ela não envia (aguarda só até 3 h antes do horário), então teste perto do horário ou confira apenas o 204.
+
+Se a chave vencer ou for apagada, os envios voltam a depender só do agendador do GitHub (com atrasos). Para revogar: GitHub → Settings → Developer settings → Personal access tokens.

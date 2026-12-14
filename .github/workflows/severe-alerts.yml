@@ -4,6 +4,7 @@ on:
   schedule:
     # A cada 3 horas verifica as 3 horas seguintes; só envia se houver risco.
     - cron: '15 */3 * * *'
+  # Também pode ser disparado pelo despertador externo (cron-job.org), ver README.
   workflow_dispatch: {}
 
 # Permissão mínima: só leitura do código.

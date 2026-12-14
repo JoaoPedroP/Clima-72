@@ -1,5 +1,7 @@
 name: Resumo diário (Telegram)
 
+run-name: ${{ github.event_name == 'schedule' && 'Agendado pelo GitHub (reserva)' || inputs.auto == '1' && 'Envio automático' || 'Envio manual' }}
+
 on:
   schedule:
     # O agendador do GitHub atrasa ou descarta disparos (pior na hora cheia). Por isso há
@@ -10,7 +12,13 @@ on:
     - cron: '47 7 * * *'
     - cron: '9 8 * * *'
     - cron: '52 8 * * *'
-  workflow_dispatch: {}
+  # Disparo externo e pontual (cron-job.org), com inputs.auto = '1'. Ver README.
+  workflow_dispatch:
+    inputs:
+      auto:
+        description: "Envio automático (deixe vazio para enviar agora)"
+        required: false
+        default: ''
 
 # Um por vez: quem vier depois espera o anterior terminar e então confere se já houve envio.
 concurrency:
@@ -35,13 +43,13 @@ jobs:
           node-version: 22
       - name: Conferir se o resumo de hoje já foi enviado
         id: dedupe
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.auto == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           since="$(date -u +%Y-%m-%d)T06:00:00Z"
-          n=$(gh api "repos/${{ github.repository }}/actions/workflows/daily-report.yml/runs?event=schedule&status=success&created=%3E%3D$since&per_page=20" \
-                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/daily-report.yml/runs?status=success&created=%3E%3D$since&per_page=50" \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.event == \"schedule\" or .display_title == \"Envio automático\"))] | length")
           echo "envios agendados com sucesso hoje: $n"
           if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já enviado hoje; nada a fazer."; fi
       - run: node scripts/report.mjs
@@ -51,6 +59,7 @@ jobs:
           MODE: daily
           SEND_AT: '05:30'
           TZ_NAME: ${{ vars.TZ_NAME }}
+          AUTO: ${{ inputs.auto }}
           LAT: ${{ vars.LAT }}
           LON: ${{ vars.LON }}
           REGION_NAME: ${{ vars.REGION_NAME }}

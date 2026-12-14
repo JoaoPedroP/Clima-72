@@ -88,8 +88,16 @@ async function fetchWithRetry(tries = 3) {
   }
 }
 
-if ((MODE === 'daily' || MODE === 'update') && env.SEND_AT && env.GITHUB_EVENT_NAME === 'schedule') {
-  await waitUntil(env.SEND_AT, env.TZ_NAME || 'America/Sao_Paulo');
+// Espera até o horário nos envios automáticos: agendados pelo GitHub ou disparados pelo
+// despertador externo (AUTO=1), que chama um ou dois minutos antes.
+const TZ = env.TZ_NAME || 'America/Sao_Paulo';
+let slot = env.SEND_AT;
+if ((MODE === 'daily' || MODE === 'update') && env.SEND_AT && (env.GITHUB_EVENT_NAME === 'schedule' || env.AUTO === '1')) {
+  await waitUntil(env.SEND_AT, TZ);
+  // Se saiu atrasado (o agendador do GitHub chega a atrasar horas), mostra a hora real.
+  const [h, m] = env.SEND_AT.split(':').map(Number);
+  const late = (minutesNow(TZ) - (h * 60 + m) + 1440) % 1440;
+  if (late > 15 && late < 720) { const n = minutesNow(TZ); slot = `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; console.log(`Atraso de ${late} min.`); }
 }
 
 const locs = await fetchWithRetry();
@@ -113,7 +121,7 @@ if (MODE === 'alert') {
     // Retrato velho demais (mais de 14 h) não serve para comparar.
     if (!prev.sentAt || Date.now() - prev.sentAt > 14 * 3600e3) prev = null;
   } catch {}
-  if (MODE === 'update') await send(telegramUpdate(name, locs, env.APP_URL, { slot: env.SEND_AT, prev }));
+  if (MODE === 'update') await send(telegramUpdate(name, locs, env.APP_URL, { slot, prev }));
   else await send(telegramReport(name, locs, env.APP_URL));
   if (env.DRY_RUN !== '1') {
     mkdirSync(new URL('../.state/', import.meta.url), { recursive: true });

@@ -111,7 +111,7 @@ if (MODE === 'alert') {
   const hours = Number(env.ALERT_HOURS || 3);
   const severe = computeAlerts(locs, hours).filter((a) => a.level >= 2);
   if (!severe.length) { console.log(`Nenhum alerta severo nas próximas ${hours} h.`); process.exit(0); }
-  await send(telegramAlert(name, severe, env.APP_URL));
+  await send(telegramAlert(name, severe, env.APP_URL, locs, hours));
 } else {
   // Retrato da previsão enviada, guardado no cache do Actions para dizer "o que mudou" depois.
   const STATE = new URL('../.state/last.json', import.meta.url);

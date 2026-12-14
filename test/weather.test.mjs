@@ -113,3 +113,18 @@ test('atualização de 6 h: próximas horas, depois e o que mudou', async () => 
   assert.ok(msg.split('\n').length <= 24);
   console.log('\n' + msg);
 });
+
+test('alerta severo traz quando, onde, intensidade, agora e o que fazer', async () => {
+  const { telegramAlert } = await import('../lib/weather.js');
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const severe = computeAlerts(locs).filter((a) => a.level >= 2);
+  const msg = telegramAlert('Campestre do Maranhão – Maranhão', severe, 'https://x/', locs, 3);
+  assert.match(msg, /Alerta de tempo · Campestre do Maranhão<\/b>/);
+  assert.match(msg, /Tempestade \/ raios/);
+  assert.match(msg, /A partir (das \d+h \(em ~\d+ h\)|de \S+ \d+h)/);
+  assert.match(msg, /mais forte (no centro|a \d+ km)/);
+  assert.match(msg, /Agora:/);
+  assert.match(msg, /💡 /);
+  assert.ok(!/undefined|NaN/.test(msg));
+  console.log('\n' + msg);
+});

@@ -5,6 +5,14 @@ import {
 import { createWeatherMap } from './map.js?v=dev';
 import { runScene } from './scene.js?v=dev';
 
+// Não deixa o site abrir dentro de outro site (proteção contra clique disfarçado);
+// faz o papel do cabeçalho X-Frame-Options, que o GitHub Pages não permite configurar.
+if (window.top !== window.self) {
+  document.documentElement.style.display = 'none';
+  try { window.top.location.replace(window.location.href); } catch {}
+  throw new Error('Página aberta dentro de outro site.');
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

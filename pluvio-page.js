@@ -3,6 +3,14 @@
 import { openXlsx } from './lib/xlsx.js?v=dev';
 import { lerPlanilha, resumoDia, mensagemPluvio, dataBonita } from './lib/pluvio.js?v=dev';
 
+// Não deixa o site abrir dentro de outro site (proteção contra clique disfarçado);
+// faz o papel do cabeçalho X-Frame-Options, que o GitHub Pages não permite configurar.
+if (window.top !== window.self) {
+  document.documentElement.style.display = 'none';
+  try { window.top.location.replace(window.location.href); } catch {}
+  throw new Error('Página aberta dentro de outro site.');
+}
+
 const REPO = 'JoaoPedroP/Clima-72';
 const WORKFLOW = 'pluvio.yml';
 const API = `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}`;

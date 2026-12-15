@@ -46,9 +46,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           h=$((10#$(date -u +%H)))
-          if   [ $h -ge 12 ] && [ $h -le 17 ]; then at=11:30; since="$(date -u +%Y-%m-%d)T12:00:00Z"
-          elif [ $h -ge 18 ];                 then at=17:30; since="$(date -u +%Y-%m-%d)T18:00:00Z"
-          elif [ $h -le 5 ];                  then at=23:30; since="$(date -u +%Y-%m-%d)T00:00:00Z"
+          # Janela de cada envio (UTC): de 3 h antes até ~1h30 depois do horário. Disparo
+          # atrasado além disso é descartado, para não chegar mensagem fora de hora.
+          if   [ $h -ge 12 ] && [ $h -le 15 ]; then at=11:30; since="$(date -u +%Y-%m-%d)T12:00:00Z"
+          elif [ $h -ge 18 ] && [ $h -le 21 ]; then at=17:30; since="$(date -u +%Y-%m-%d)T18:00:00Z"
+          elif [ $h -le 3 ];                   then at=23:30; since="$(date -u +%Y-%m-%d)T00:00:00Z"
           else echo "Fora da janela das atualizações."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "send_at=$at" >> "$GITHUB_OUTPUT"
           n=$(gh api "repos/${{ github.repository }}/actions/workflows/updates.yml/runs?status=success&created=%3E%3D$since&per_page=50" \

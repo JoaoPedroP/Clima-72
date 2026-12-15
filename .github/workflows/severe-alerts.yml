@@ -8,8 +8,14 @@ on:
   workflow_dispatch: {}
 
 # Permissão mínima: só leitura do código.
+# Um por vez, para o disparo do GitHub e o do cron-job.org não enviarem o mesmo alerta.
+concurrency:
+  group: severe-alerts
+  cancel-in-progress: false
+
 permissions:
   contents: read
+  actions: read
 
 jobs:
   alert:
@@ -22,7 +28,20 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      # Se outra verificação já rodou com sucesso nos últimos 100 min, esta cobre a mesma
+      # janela de 3 h: não repete (evita alerta duplicado).
+      - name: Conferir se já verificou agora há pouco
+        id: dedupe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since="$(date -u -d '100 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/severe-alerts.yml/runs?status=success&created=%3E%3D$since&per_page=50" \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          echo "verificações recentes: $n"
+          if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já verificado; nada a fazer."; fi
       - run: node scripts/report.mjs
+        if: steps.dedupe.outputs.skip != '1'
         env:
           MODE: alert
           ALERT_HOURS: '3'

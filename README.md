@@ -39,7 +39,8 @@ A região do Telegram fica em `config/region.json` (edite pelo próprio GitHub p
 ## Agendamentos
 - **Atualizações de 6 em 6 h:** às 11:30, 17:30 e 23:30 chega uma mensagem curta: agora, próximas 6 horas, noite ou amanhã, alertas das próximas 24 h e o que mudou desde a mensagem anterior. A previsão enviada fica guardada no cache do GitHub Actions (gratuito) para essa comparação. Para testar: Actions → "Atualizações 6 em 6 h (Telegram)" → *Run workflow*. Para tirar um horário, apague-o das linhas `cron` em `.github/workflows/updates.yml`.
 - **Resumo diário:** dispara às 05:00 (Brasília) e espera até 05:30 exatas para enviar. O agendador do GitHub costuma atrasar alguns minutos, e essa folga de 30 min absorve o atraso.
-- **Alertas severos:** a cada 3 horas verifica as 3 horas seguintes e só manda mensagem se houver risco laranja/vermelho.
+- **Alertas severos:** a cada 3 horas verifica as 3 horas seguintes e só manda mensagem se houver risco laranja/vermelho. Se já houve verificação nos últimos 100 min, não repete.
+- **Sem mensagem fora de hora:** cada envio tem uma janela (resumo: 02:30–07:59; atualizações: até ~1h30 depois do horário). Disparo do GitHub que chegar atrasado além disso é descartado, e só um envio por janela é feito.
 
 Num repositório privado, o plano gratuito tem 2.000 min/mês de Actions; isto usa no máximo ~1.000 (o resumo fica até 30 min esperando). Em repositório público não há limite.
 

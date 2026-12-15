@@ -97,6 +97,7 @@ test('atualização de 6 h: próximas horas, depois e o que mudou', async () => 
   assert.match(first, /Atualização 11:30 · São Paulo<\/b>/);
   assert.match(first, /Próximas 6 horas/);
   assert.ok(!/Mudou desde/.test(first), 'sem retrato anterior não compara');
+  assert.match(first, /Chuva provável .* · chance de \d+%|Pouca chance de chuva \(\d+%\)|Sem chuva prevista/);
   assert.ok(!/undefined|NaN/.test(first));
 
   // Retrato anterior sem chuva e com máxima 4° menor: a mensagem aponta as mudanças.

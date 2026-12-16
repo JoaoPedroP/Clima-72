@@ -1,6 +1,6 @@
 // Envia o resumo diário (MODE=daily), a atualização de 6 em 6 h (MODE=update)
 // ou alertas de curto prazo (MODE=alert) para o Telegram.
-// Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, APP_URL,
+// Variáveis: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LAT, LON, REGION_NAME, MSG_NAME (nome nas mensagens), APP_URL,
 //            SEND_AT (ex. 05:30), TZ_NAME (ex. America/Sao_Paulo), ALERT_HOURS (padrão 3), DRY_RUN=1
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import dns from 'node:dns';
@@ -21,7 +21,7 @@ for (const [k, v] of Object.entries(fileCfg)) if (!env[k]) env[k] = v;
 const MODE = env.MODE || 'daily';
 const lat = Number(env.LAT);
 const lon = Number(env.LON);
-const name = env.REGION_NAME || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+const name = env.MSG_NAME || env.REGION_NAME || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
 
 if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
   console.error('Defina LAT e LON (variáveis do repositório).');

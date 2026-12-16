@@ -74,6 +74,7 @@ jobs:
           LAT: ${{ vars.LAT }}
           LON: ${{ vars.LON }}
           REGION_NAME: ${{ vars.REGION_NAME }}
+          MSG_NAME: ${{ vars.MSG_NAME || 'Usina Maity' }}
           APP_URL: ${{ vars.APP_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

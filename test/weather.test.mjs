@@ -139,3 +139,25 @@ test('quando chove: trecho único, trecho longo e chuva espalhada', async () => 
   assert.equal(rainWhen([7, 8, 9, 10, 11, 12, 13, 14].map((n) => h(n, n >= 12 ? 3 : 0.3))), '7h–15h, mais forte 12h–15h');
   assert.equal(rainWhen([h(7, 0.3), h(8, 0.3), h(15, 2), h(16, 4), h(17, 3), h(22, 0.5), h(23, 0.4)]), 'em vários momentos, mais forte 15h–18h');
 });
+
+test('mensagem extra: só quando chuva entra/sai das próximas 6 h ou surge alerta novo', async () => {
+  const { extraChanges, telegramExtra, forecastSnapshot } = await import('../lib/weather.js');
+  const locs = await fetchRegion(-23.55, -46.63, fakeFetch);
+  const cur = forecastSnapshot(locs);
+  assert.deepEqual(extraChanges(cur, cur), [], 'nada mudou, nada a mandar');
+  assert.deepEqual(extraChanges(null, cur), []);
+  // Antes: chuva nas próximas 6 h; agora: sem chuva nelas.
+  const dry = { ...cur, hours: cur.hours.map((x) => ({ ...x, wet: 0 })) };
+  const wetPrev = { ...cur, hours: cur.hours.map((x, i) => ({ ...x, wet: i < 6 ? 1 : x.wet })) };
+  assert.deepEqual(extraChanges(wetPrev, dry), ['☀️ A chuva prevista para as próximas horas saiu da previsão']);
+  // Alerta novo aparece; o mesmo alerta já avisado pelo alerta severo é ignorado.
+  const withAlert = { ...cur, alerts: [{ id: 'calor', title: 'Calor intenso', first: cur.at }] };
+  assert.equal(extraChanges(cur, withAlert).length, 1);
+  assert.deepEqual(extraChanges(cur, withAlert, ['calor']), []);
+  const msg = telegramExtra('Usina Maity', locs, 'https://x/', extraChanges(cur, withAlert));
+  assert.match(msg, /Mudança na previsão · Usina Maity/);
+  assert.match(msg, /Novo alerta: Calor intenso/);
+  assert.match(msg, /Próximas 6 horas/);
+  assert.ok(!/undefined|NaN/.test(msg));
+  console.log('\n' + msg);
+});

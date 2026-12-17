@@ -40,10 +40,21 @@ jobs:
                 --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
           echo "verificações recentes: $n"
           if [ "$n" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Já verificado; nada a fazer."; fi
+      # Previsão da última mensagem, para a mensagem extra "Mudança na previsão".
+      - name: Recuperar a previsão da última mensagem
+        if: steps.dedupe.outputs.skip != '1'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .state
+          key: forecast-${{ github.run_id }}
+          restore-keys: forecast-
       - run: node scripts/report.mjs
+        id: send
         if: steps.dedupe.outputs.skip != '1'
         env:
           MODE: alert
+          EXTRA: '1'
+          TZ_NAME: ${{ vars.TZ_NAME }}
           ALERT_HOURS: '3'
           LAT: ${{ vars.LAT }}
           LON: ${{ vars.LON }}
@@ -52,3 +63,10 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # Se mandou a mensagem extra, guarda a nova previsão para a próxima comparação.
+      - name: Guardar a previsão enviada
+        if: steps.send.outputs.extra == '1'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .state
+          key: forecast-${{ github.run_id }}

@@ -46,9 +46,9 @@ test('resumo diário e mensagem do Telegram', async () => {
   const msg = telegramReport('São Paulo <SP>', locs, 'https://x.github.io/clima72/');
   assert.match(msg, /São Paulo &lt;SP&gt;/);
   assert.match(msg, /Bom dia, São Paulo &lt;SP&gt;!/);
-  assert.match(msg, /No raio de 30 km em 72 h/);
-  assert.match(msg, /Mín 15° · Máx 29°/);
-  assert.match(msg, /mais provável entre 15h e 19h/);
+  assert.match(msg, /Raio de 30 km, 72 h/);
+  assert.match(msg, /🌡 15° a 29°/);
+  assert.match(msg, /Chuva \d+% · 10 mm · 15h–19h/);
   assert.match(msg, /Chuva muito forte, até 28 mm\/h · dom 16h/);
   assert.ok(msg.split('\n').length <= 28, 'mensagem ainda cabe numa tela');
   assert.ok(!/undefined|NaN/.test(msg));
@@ -96,8 +96,8 @@ test('atualização de 6 h: próximas horas, depois e o que mudou', async () => 
   const first = telegramUpdate('São Paulo – SP', locs, 'https://x/', { slot: '11:30' });
   assert.match(first, /Atualização 11:30 · São Paulo<\/b>/);
   assert.match(first, /Próximas 6 horas/);
-  assert.ok(!/Mudou desde/.test(first), 'sem retrato anterior não compara');
-  assert.match(first, /Chuva provável .* · chance de \d+%|Pouca chance de chuva \(\d+%\)|Sem chuva prevista/);
+  assert.ok(!/O que mudou/.test(first), 'sem retrato anterior não compara');
+  assert.match(first, /Chuva \d+%|Chuva pouco provável \(\d+%\)|Sem chuva prevista/);
   assert.ok(!/undefined|NaN/.test(first));
 
   // Retrato anterior sem chuva e com máxima 4° menor: a mensagem aponta as mudanças.
@@ -110,7 +110,7 @@ test('atualização de 6 h: próximas horas, depois e o que mudou', async () => 
   assert.ok(ch.some((l) => /Alerta cancelado: Calor intenso/.test(l)));
   assert.deepEqual(forecastChanges(snap, snap), []);
   const msg = telegramUpdate('São Paulo – SP', locs, 'https://x/', { slot: '11:30', prev });
-  assert.match(msg, /Mudou desde a última mensagem/);
+  assert.match(msg, /O que mudou/);
   assert.ok(msg.split('\n').length <= 24);
   console.log('\n' + msg);
 });
@@ -122,10 +122,20 @@ test('alerta severo traz quando, onde, intensidade, agora e o que fazer', async 
   const msg = telegramAlert('Campestre do Maranhão – Maranhão', severe, 'https://x/', locs, 3);
   assert.match(msg, /Alerta de tempo · Campestre do Maranhão<\/b>/);
   assert.match(msg, /Tempestade \/ raios/);
-  assert.match(msg, /A partir (das \d+h \(em ~\d+ h\)|de \S+ \d+h)/);
+  assert.match(msg, /🕐 (\d+h–\d+h \(começa em ~\d+ h\)|Por volta das \d+h|Já começando|A partir de \S+ \d+h)/);
   assert.match(msg, /mais forte (no centro|a \d+ km)/);
   assert.match(msg, /Agora:/);
   assert.match(msg, /💡 /);
   assert.ok(!/undefined|NaN/.test(msg));
   console.log('\n' + msg);
+});
+
+test('quando chove: trecho único, trecho longo e chuva espalhada', async () => {
+  const { rainWhen } = await import('../lib/weather.js');
+  const h = (n, mm = 1, prob = 60) => ({ time: `2026-12-17T${String(n).padStart(2, '0')}:00`, precip: mm, prob });
+  assert.equal(rainWhen([h(15), h(16), h(17)]), '15h–18h');
+  assert.equal(rainWhen([h(15)]), 'por volta das 15h');
+  assert.equal(rainWhen([h(21), h(22), h(23)]), '21h–0h');
+  assert.equal(rainWhen([7, 8, 9, 10, 11, 12, 13, 14].map((n) => h(n, n >= 12 ? 3 : 0.3))), '7h–15h, mais forte 12h–15h');
+  assert.equal(rainWhen([h(7, 0.3), h(8, 0.3), h(15, 2), h(16, 4), h(17, 3), h(22, 0.5), h(23, 0.4)]), 'em vários momentos, mais forte 15h–18h');
 });
